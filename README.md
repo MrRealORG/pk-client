@@ -17,6 +17,12 @@
 
 ---
 
+## Download
+
+**[Download the newest PK Client jar (Minecraft 1.21.4, Fabric)](https://github.com/MrRealORG/pk-client/raw/main/download/pk-client-latest-mc1.21.4.jar)**
+
+Put it in your `mods` folder with [Fabric API](https://modrinth.com/mod/fabric-api) (Fabric Loader 0.16.14 or newer). This link is updated with every build.
+
 ## Screenshots
 
 | Loading screen | Lobby |
