@@ -24,6 +24,9 @@ import java.util.function.Consumer;
  * passes at launch (-Dpk.bridge.port / -Dpk.bridge.token, or PK_BRIDGE_PORT / PK_BRIDGE_TOKEN).
  * All network work is on a daemon thread; every callback is posted to the game thread through {@code gameThread}.
  * When the launcher isn't there, PK Client keeps working and features that need it say so.
+ * Protocol: docs/BRIDGE.md. No Microsoft/Minecraft access tokens ever come over this connection.
+ *
+ * <p>OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.
  */
 public final class PkBridge {
     private static final Logger LOG = LoggerFactory.getLogger("PK Client");
@@ -37,6 +40,15 @@ public final class PkBridge {
         void onState(State state);
         void onSkin(BridgeMessages.Skin skin);
         void onCoins(long balance);
+        /** Launcher answered hello (protocol 1+). Older launchers never send it. */
+        default void onHello(BridgeMessages.HelloOk hello) {}
+        default void onProfile(BridgeMessages.Profile profile) {}
+        default void onAccounts(List<BridgeMessages.Account> accounts) {}
+        /** Result of {@link #applySkin}; a successful change also arrives as onSkin (skin.changed). */
+        default void onSkinApplied(BridgeMessages.Result result) {}
+        /** Result of {@link #switchAccount}. The game keeps its session; the launcher asks to relaunch. */
+        default void onAccountSwitched(BridgeMessages.Result result) {}
+        default void onError(BridgeMessages.ErrorMsg error) {}
     }
 
     private final Executor gameThread;
@@ -51,6 +63,7 @@ public final class PkBridge {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
 
     private volatile State state = State.NOT_LAUNCHED_BY_PK;
+    private volatile BridgeMessages.HelloOk hello;
     private volatile WebSocket socket;
     private volatile boolean closed;
     private int port;
@@ -68,6 +81,15 @@ public final class PkBridge {
     public State state() { return state; }
 
     public boolean isConnected() { return state == State.CONNECTED; }
+
+    /** The launcher's hello.ok, or null before it arrives / with an older launcher. */
+    public BridgeMessages.HelloOk hello() { return hello; }
+
+    /** True when the connected launcher offers a feature (see docs/BRIDGE.md §5). */
+    public boolean hasFeature(String feature) {
+        BridgeMessages.HelloOk h = hello;
+        return isConnected() && h != null && h.has(feature);
+    }
 
     /** Reads launch settings and starts connecting. Safe to call once. */
     public void start() { start(System.getProperties(), System.getenv()); }
@@ -144,6 +166,33 @@ public final class PkBridge {
 
     public void requestTheme() { send(simple("theme.get")); }
 
+    public void requestProfile() { send(simple("profile.get")); }
+
+    public void requestAccounts() { send(simple("account.list")); }
+
+    /**
+     * Asks the launcher to put this skin on the player's Minecraft profile (official Minecraft Services API,
+     * done by the launcher). Returns the request id, or null when the PNG is invalid or the launcher can't do it.
+     */
+    public String applySkin(byte[] png, boolean slim) {
+        if (!hasFeature("skin.apply") || BridgeMessages.checkSkinPng(png) != null) return null;
+        String id = BridgeMessages.nextId();
+        send(BridgeMessages.skinApply(id, png, slim));
+        return id;
+    }
+
+    /** Asks the launcher to make a saved account active. Returns the request id, or null when unavailable. */
+    public String switchAccount(String uuid) {
+        if (!hasFeature("account.switch") || !BridgeMessages.isUuid(uuid)) return null;
+        String id = BridgeMessages.nextId();
+        send(BridgeMessages.accountSwitch(id, uuid));
+        return id;
+    }
+
+    public void sendGameStatus(String server, int fps, String screen) {
+        if (hasFeature("game.status")) send(BridgeMessages.gameStatus(server, fps, screen));
+    }
+
     public void close() {
         closed = true;
         WebSocket ws = socket;
@@ -159,6 +208,7 @@ public final class PkBridge {
 
     private void setState(State s) {
         state = s;
+        if (s != State.CONNECTED) hello = null;
         gameThread.execute(() -> listener.onState(s));
     }
 
@@ -182,9 +232,37 @@ public final class PkBridge {
                 Long c = BridgeMessages.coins(o);
                 if (c != null) gameThread.execute(() -> listener.onCoins(c));
             }
-            case "skin" -> {
+            case "skin", "skin.changed" -> {
                 BridgeMessages.Skin sk = BridgeMessages.skin(o);
                 if (sk != null) gameThread.execute(() -> listener.onSkin(sk));
+            }
+            case "hello.ok" -> {
+                BridgeMessages.HelloOk h = BridgeMessages.helloOk(o);
+                hello = h;
+                if (h.has("profile")) send(simple("profile.get"));
+                if (h.has("account.list")) send(simple("account.list"));
+                gameThread.execute(() -> listener.onHello(h));
+            }
+            case "profile" -> {
+                BridgeMessages.Profile p = BridgeMessages.profile(o);
+                if (p != null) gameThread.execute(() -> listener.onProfile(p));
+            }
+            case "account.list" -> {
+                var list = BridgeMessages.accounts(o);
+                gameThread.execute(() -> listener.onAccounts(list));
+            }
+            case "skin.apply.result" -> {
+                BridgeMessages.Result r = BridgeMessages.result(o);
+                gameThread.execute(() -> listener.onSkinApplied(r));
+            }
+            case "account.switch.result" -> {
+                BridgeMessages.Result r = BridgeMessages.result(o);
+                if (r.ok()) send(simple("account.list"));
+                gameThread.execute(() -> listener.onAccountSwitched(r));
+            }
+            case "error" -> {
+                BridgeMessages.ErrorMsg e = BridgeMessages.error(o);
+                gameThread.execute(() -> listener.onError(e));
             }
             default -> { /* unknown messages are ignored on purpose (newer launcher) */ }
         }
@@ -199,12 +277,7 @@ public final class PkBridge {
             backoffMs = 2000;
             state = State.CONNECTED;
             gameThread.execute(() -> listener.onState(State.CONNECTED));
-            JsonObject hello = simple("hello");
-            hello.addProperty("token", token);
-            hello.addProperty("client", "pk-client");
-            hello.addProperty("version", clientVersion);
-            hello.addProperty("minecraft", mcVersion);
-            ws.sendText(hello.toString(), true);
+            ws.sendText(BridgeMessages.hello(token, clientVersion, mcVersion).toString(), true);
             ws.sendText(simple("theme.get").toString(), true);
             ws.sendText(simple("news.list").toString(), true);
             ws.sendText(simple("quickjoin.list").toString(), true);

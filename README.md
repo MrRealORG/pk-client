@@ -17,6 +17,9 @@
 
 ---
 
+> **OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.**
+> This applies to every person and agent working on PK Client or PK Launcher.
+
 ## Download
 
 **[Download the newest PK Client jar (Minecraft 1.21.4, Fabric)](https://github.com/MrRealORG/pk-client/raw/main/download/pk-client-latest-mc1.21.4.jar)**
@@ -82,7 +85,10 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Discover: in-game mods, shaders, resource packs from Modrinth | Planned (v0.2) |
 | Ultra FPS Boost presets, FPS target mode, benchmark | Planned (v0.2) |
 | Motion blur | Planned (v0.2) |
-| Skin changer, account changer, Hotwire live mod switching | Planned (v0.3) |
+| Skin changer when started from PK Launcher: the same Skins page (Upload, library, drag-and-drop a PNG) hands the skin to PK Launcher, which applies it with the official Minecraft Services API and keeps its own skin list in sync; without the launcher the page uploads directly as before | Built (v0.2), unit-tested; needs PK Launcher `feat/pk-client-bridge`; not yet tried against a real account |
+| Account changer through PK Launcher: list saved accounts, switch, launcher offers a restart | Built (v0.2), unit-tested; same as above |
+| Profile (name, UUID, skin, cape) from PK Launcher, "PK Client connected" in the launcher | Built (v0.2) |
+| Hotwire live mod switching | Planned (v0.3) |
 | HUD editor, PvP suite, quality-of-life | Planned (v0.4) |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
@@ -119,10 +125,17 @@ come with the 1.21.x port.
 
 ## For PK Launcher: the bridge
 
-PK Launcher starts the game with `-Dpk.bridge.port=<port> -Dpk.bridge.token=<one-time token>`
-(or `PK_BRIDGE_PORT` / `PK_BRIDGE_TOKEN`). PK Client connects to `ws://127.0.0.1:<port>/pk-client` and speaks
-small JSON messages. See [`docs/BRIDGE.md`](docs/BRIDGE.md). Without the launcher, PK Client still works and the
-features that need it say so.
+PK Launcher starts a loopback-only (`127.0.0.1`) WebSocket and starts the game with
+`-Dpk.bridge.port=<port> -Dpk.bridge.token=<per-launch token>` (or `PK_BRIDGE_PORT` / `PK_BRIDGE_TOKEN`).
+PK Client connects to `ws://127.0.0.1:<port>/pk-client`, says `hello` with protocol version 1, and speaks small
+JSON messages: theme, news, quick join, coins, profile, skin change, account list/switch, game status.
+Microsoft / Minecraft access tokens never go over the bridge: when the launcher is connected, skin changes are done by the launcher.
+Full schema and versioning: [`docs/BRIDGE.md`](docs/BRIDGE.md) (same file in the PK Launcher repo).
+Without the launcher, PK Client still works and the features that need it say "Open PK Launcher to use this."
+
+PK Launcher adds PK Client automatically to Fabric 1.21.x / 1.20.x instances (the player can turn it off) from the
+latest GitHub release of this repo, asset `pk-client-<version>-mc<minecraft>.jar`. Until a release exists the
+launcher says "Coming soon" and accepts a jar you built (`./gradlew build`, then **Add jar** on the instance page).
 
 ## Credits and licences
 

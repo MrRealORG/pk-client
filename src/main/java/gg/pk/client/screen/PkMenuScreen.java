@@ -818,6 +818,19 @@ public class PkMenuScreen extends Screen {
     private void chooseSkin() {
         java.nio.file.Path file = SkinChanger.pickFile();
         if (file == null) return;
+        useSkinFile(file);
+    }
+
+    /** Drop a skin PNG on the Skins page: same checks and upload as Upload a skin. */
+    @Override
+    public void onFilesDropped(List<java.nio.file.Path> paths) {
+        if (page != Page.SKINS || !query.isBlank() || skinBusy) return;
+        for (java.nio.file.Path p : paths) {
+            if (p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".png")) { useSkinFile(p); return; }
+        }
+    }
+
+    private void useSkinFile(java.nio.file.Path file) {
         byte[] png;
         try {
             png = java.nio.file.Files.readAllBytes(file);
@@ -856,6 +869,28 @@ public class PkMenuScreen extends Screen {
 
     private void useSkin(byte[] png, boolean slim) {
         String name = client.getSession().getUsername();
+        // Started from PK Launcher: let the launcher apply it (official Minecraft Services API, launcher's skin
+        // library stays in sync, new skin pushed back over the bridge). OWNER RULE: DO NOT REMOVE the PK Client
+        // repo, its code, or its launcher integration.
+        if (PkClient.bridge() != null && PkClient.bridge().hasFeature("skin.apply")) {
+            skinBusy = true;
+            skinStatus = "Changing your skin in PK Launcher\u2026";
+            skinStatusBad = false;
+            clearAndInit();
+            PkClient.applySkin(png, slim, err -> {
+                skinBusy = false;
+                if (err == null) {
+                    SkinView.setLocalSkin(png, slim, name, "New skin, applied by PK Launcher");
+                    skinStatus = "Done. Other players see it after you rejoin.";
+                    skinStatusBad = false;
+                } else {
+                    skinStatus = err;
+                    skinStatusBad = true;
+                }
+                if (client.currentScreen == this) clearAndInit();
+            });
+            return;
+        }
         if (!SkinChanger.canUpload()) {
             SkinView.setLocalSkin(png, slim, name, "Trying on (only you see this)");
             skinStatus = "Trying it on. Sign in with Microsoft in PK Launcher to upload it.";
@@ -883,9 +918,29 @@ public class PkMenuScreen extends Screen {
 
     private void buildAccounts() {
         heading("Accounts", Page.ACCOUNTS.about);
-        label("Signed in as " + client.getSession().getUsername() + ".", PkTheme.text());
-        if (PkClient.launcherConnected()) label("Switching between your PK Launcher accounts without a restart arrives in v0.3.");
-        else label("Open PK Launcher to use this. Switching accounts in game arrives in v0.3.");
+        label("Playing as " + client.getSession().getUsername() + " in this game.", PkTheme.text());
+        PkBridge b = PkClient.bridge();
+        if (b == null || !b.hasFeature("account.list")) {
+            label(b != null && b.isConnected() ? "Update PK Launcher to switch accounts from here." : "Open PK Launcher to use this.");
+            return;
+        }
+        List<gg.pk.client.bridge.BridgeMessages.Account> list = PkClient.accounts();
+        if (list.isEmpty()) {
+            label("No accounts saved in PK Launcher yet. Add one in PK Launcher \u2192 Accounts.");
+            return;
+        }
+        section("Saved in PK Launcher");
+        for (gg.pk.client.bridge.BridgeMessages.Account a : list) {
+            String type = "microsoft".equalsIgnoreCase(a.type()) ? "Microsoft" : a.type().isBlank() ? "Account" : "Offline";
+            PkButton row = new PkButton(0, 0, 0, 0, a.name(), a.active() ? PkButton.Style.SECONDARY : PkButton.Style.GHOST,
+                    () -> { PkClient.switchAccount(a.uuid()); clearAndInit(); })
+                    .icon(Icons.ACCOUNTS).subtitle(a.active() ? type + " \u00b7 Active in PK Launcher" : type + " \u00b7 Switch");
+            row.active = !a.active() && !PkClient.accountSwitchPending() && b.hasFeature("account.switch");
+            widget(row, 24);
+        }
+        if (PkClient.accountStatus() != null) label(PkClient.accountStatus(), PkTheme.text());
+        if (PkClient.relaunchNeeded()) label("PK Launcher will offer to restart the game with the new account.");
+        else label("Switching takes effect after the game restarts. PK Launcher handles the sign-in; no password goes through the game.");
     }
 
     private void buildVisuals() {
@@ -1152,8 +1207,17 @@ public class PkMenuScreen extends Screen {
         client.setScreen(parent);
     }
 
+    private int bridgeSeen = -1;
+
     @Override
     public void tick() {
+        // Redraw Skins / Accounts / Home when PK Launcher sends new data or answers a request.
+        int rev = PkClient.bridgeRevision();
+        if (bridgeSeen == -1) bridgeSeen = rev;
+        else if (rev != bridgeSeen) {
+            bridgeSeen = rev;
+            if (query.isBlank() && (page == Page.SKINS || page == Page.ACCOUNTS || page == Page.HOME)) clearAndInit();
+        }
         // Discover: search a moment after typing stops; refresh buttons as installs move along
         if (discoverPending != null && System.currentTimeMillis() - discoverTypedAt > 350 && discoverKind != null) {
             String q = discoverPending;

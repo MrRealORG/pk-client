@@ -1,5 +1,20 @@
 # Progress log
 
+> OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.
+
+## 2026-11-22 — v0.2 launcher bridge (branch `feat/launcher-bridge`)
+- Bridge protocol 1 (docs/BRIDGE.md, same file in PK Launcher): `hello` now carries `protocol`; the launcher answers
+  `hello.ok` with its features. New: `profile`, `skin.apply` / `skin.apply.result` / `skin.changed`,
+  `account.list`, `account.switch` / `account.switch.result`, `game.status`, `error`.
+- PK Menu → Skins (owner's skin changer kept as is): when PK Launcher is connected and offers `skin.apply`, Upload /
+  library picks / a dropped PNG go to the launcher, which applies them through the official Minecraft Services API
+  and pushes the new skin back; otherwise the page uploads directly as before. Drag-and-drop a PNG added.
+- PK Menu → Accounts: accounts saved in PK Launcher, Switch button; the launcher makes it active and offers to restart
+  the game (the running game keeps its session; no tokens cross the bridge).
+- Game status (server, real FPS) sent to the launcher every 10 s.
+- Tests: `BridgeProtocolTest` (protocol parsing/building, PNG checks). Launcher side tested in its own repo.
+- Not done yet: trying it in a real game against a real Microsoft account; cape picking; in-session account swap.
+
 ## 2026-11-22 (night) — v0.1 foundations, tested in game on 1.21.4
 Done and checked in a running dev client (Xvfb, software GL):
 - PK loading screen with Mojang logo, PK co-branding, real progress, step label, classic toggle.

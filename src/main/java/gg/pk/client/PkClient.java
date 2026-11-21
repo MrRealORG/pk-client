@@ -40,6 +40,17 @@ public final class PkClient implements ClientModInitializer {
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
     private static Long coins;
+    // Launcher bridge data (protocol 1). OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.
+    private static BridgeMessages.Profile profile;
+    private static List<BridgeMessages.Account> accounts = List.of();
+    private static String skinStatus;
+    private static String accountStatus;
+    private static boolean relaunchNeeded;
+    private static String pendingSkinId;
+    private static java.util.function.Consumer<String> pendingSkinDone;
+    private static String pendingSwitchId;
+    private static int bridgeRevision;
+    private static int statusTicks;
 
     @Override
     public void onInitializeClient() {
@@ -60,6 +71,15 @@ public final class PkClient implements ClientModInitializer {
             }
             while (menuKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkModsScreen(null));
+            }
+            // Tell PK Launcher where the player is (server, real FPS) every 10 s while connected.
+            if (++statusTicks >= 200) {
+                statusTicks = 0;
+                if (bridge != null && bridge.isConnected()) {
+                    var entry = client.getCurrentServerEntry();
+                    String server = client.world == null ? null : client.isInSingleplayer() ? "Singleplayer" : entry != null ? entry.address : null;
+                    bridge.sendGameStatus(server, client.getCurrentFps(), client.world == null ? "menu" : "world");
+                }
             }
         });
 
@@ -105,11 +125,58 @@ public final class PkClient implements ClientModInitializer {
             @Override
             public void onSkin(BridgeMessages.Skin skin) {
                 gg.pk.client.ui.SkinView.setLauncherSkin(skin.png(), skin.slim(), skin.name());
+                bridgeRevision++;
             }
 
             @Override
             public void onState(PkBridge.State state) {
-                if (state != PkBridge.State.CONNECTED) { PkTheme.clearLauncherTokens(); coins = null; }
+                if (state != PkBridge.State.CONNECTED) {
+                    PkTheme.clearLauncherTokens();
+                    coins = null;
+                    accounts = List.of();
+                    if (pendingSkinId != null) { pendingSkinId = null; skinStatus = "PK Launcher closed before the skin changed."; finishSkin(skinStatus); }
+                    if (pendingSwitchId != null) { pendingSwitchId = null; accountStatus = "PK Launcher closed before switching."; }
+                }
+                bridgeRevision++;
+            }
+
+            @Override
+            public void onHello(BridgeMessages.HelloOk hello) {
+                LOG.info("PK Launcher {} connected (bridge protocol {})", hello.launcherVersion(), hello.protocol());
+                bridgeRevision++;
+            }
+
+            @Override
+            public void onProfile(BridgeMessages.Profile p) { profile = p; bridgeRevision++; }
+
+            @Override
+            public void onAccounts(List<BridgeMessages.Account> list) { accounts = List.copyOf(list); bridgeRevision++; }
+
+            @Override
+            public void onSkinApplied(BridgeMessages.Result r) {
+                if (r.id() != null && !r.id().equals(pendingSkinId)) return;
+                pendingSkinId = null;
+                skinStatus = r.message();
+                if (r.ok()) bridge.requestProfile();
+                finishSkin(r.ok() ? null : r.message());
+                bridgeRevision++;
+            }
+
+            @Override
+            public void onAccountSwitched(BridgeMessages.Result r) {
+                if (r.id() != null && !r.id().equals(pendingSwitchId)) return;
+                pendingSwitchId = null;
+                accountStatus = r.message();
+                relaunchNeeded = r.ok() && r.relaunchRequired();
+                bridgeRevision++;
+            }
+
+            @Override
+            public void onError(BridgeMessages.ErrorMsg e) {
+                if (e.id() != null && e.id().equals(pendingSkinId)) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
+                else if (e.id() != null && e.id().equals(pendingSwitchId)) { pendingSwitchId = null; accountStatus = e.message(); }
+                else if ("skin.apply".equals(e.forType())) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
+                bridgeRevision++;
             }
         }, version(), mcVersion());
         bridge.start();
@@ -141,6 +208,67 @@ public final class PkClient implements ClientModInitializer {
     }
 
     public static List<BridgeMessages.QuickJoin> launcherServers() { return launcherServers; }
+
+    // ---- skin and account changer (through PK Launcher) ----
+
+    /** Player profile from PK Launcher (name, UUID, skin URL, cape), or null. Never contains tokens. */
+    public static BridgeMessages.Profile profile() { return profile; }
+
+    public static List<BridgeMessages.Account> accounts() { return accounts; }
+
+    /** Plain-words status of the last skin change, or null. */
+    public static String skinStatus() { return skinStatus; }
+
+    public static String accountStatus() { return accountStatus; }
+
+    public static boolean skinChangePending() { return pendingSkinId != null; }
+
+    public static boolean accountSwitchPending() { return pendingSwitchId != null; }
+
+    /** True after a switch: the launcher has the new account; the game needs a restart to use it. */
+    public static boolean relaunchNeeded() { return relaunchNeeded; }
+
+    /** Changes every time bridge data changes, so open screens know to redraw. */
+    public static int bridgeRevision() { return bridgeRevision; }
+
+    /**
+     * Sends a skin to PK Launcher, which applies it through the official Minecraft Services API. Game thread.
+     * {@code done} gets null on success, else plain words why not (also called on the game thread).
+     */
+    public static void applySkin(byte[] png, boolean slim, java.util.function.Consumer<String> done) {
+        String problem = BridgeMessages.checkSkinPng(png);
+        if (problem == null && (bridge == null || !bridge.hasFeature("skin.apply"))) problem = "Open PK Launcher to use this.";
+        if (problem == null && pendingSkinId != null) problem = "A skin change is already on its way.";
+        if (problem != null) { skinStatus = problem; bridgeRevision++; done.accept(problem); return; }
+        pendingSkinId = bridge.applySkin(png, slim);
+        if (pendingSkinId == null) {
+            skinStatus = "Couldn't send the skin to PK Launcher.";
+            bridgeRevision++;
+            done.accept(skinStatus);
+            return;
+        }
+        pendingSkinDone = done;
+        skinStatus = "Changing your skin\u2026";
+        bridgeRevision++;
+    }
+
+    private static void finishSkin(String error) {
+        java.util.function.Consumer<String> d = pendingSkinDone;
+        pendingSkinDone = null;
+        if (d != null) d.accept(error);
+    }
+
+    /** Asks PK Launcher to make another saved account active (takes effect after a restart). Game thread. */
+    public static void switchAccount(String uuid) {
+        if (bridge == null || !bridge.hasFeature("account.switch")) {
+            accountStatus = "Open PK Launcher to use this.";
+            bridgeRevision++;
+            return;
+        }
+        pendingSwitchId = bridge.switchAccount(uuid);
+        accountStatus = pendingSwitchId != null ? "Switching in PK Launcher\u2026" : "That account wasn't found.";
+        bridgeRevision++;
+    }
 
     public static String version() {
         return FabricLoader.getInstance().getModContainer(MOD_ID)
