@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/loader-Fabric-1B1D21?style=flat-square&labelColor=F2333F" alt="Fabric">
   <img src="https://img.shields.io/badge/Minecraft-1.21.4-1B1D21?style=flat-square&labelColor=F2333F" alt="Minecraft 1.21.4">
   <img src="https://img.shields.io/badge/Java-21-1B1D21?style=flat-square&labelColor=F2333F" alt="Java 21">
-  <img src="https://img.shields.io/badge/status-v0.1%20in%20progress-1B1D21?style=flat-square&labelColor=F2333F" alt="status">
+  <img src="https://img.shields.io/badge/status-v0.1-1B1D21?style=flat-square&labelColor=F2333F" alt="status">
 </p>
 
 <p align="center">
@@ -16,6 +16,16 @@
 </p>
 
 ---
+
+## Screenshots
+
+| Loading screen | Lobby |
+|---|---|
+| ![Loading](docs/screenshots/loading.png) | ![Lobby](docs/screenshots/lobby.png) |
+
+| Colour filter (world only, HUD untouched) | PK Menu in game |
+|---|---|
+| ![Filter](docs/screenshots/filter-mono.png) | ![Menu](docs/screenshots/ingame-menu.png) |
 
 ## What it is
 
@@ -37,15 +47,15 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 
 | Area | Status |
 |---|---|
-| PK UI kit (buttons, switches, sliders, swatches, rail, skeletons) | In progress (v0.1) |
-| PK Menu shell, search, keyboard and controller navigation | In progress (v0.1) |
-| PK loading screen (Mojang + PK co-branding, real progress) | In progress (v0.1) |
-| PK home screen / lobby (Play, Quick Join with real pings, news, hero) | In progress (v0.1) |
-| Theme sync with PK Launcher over the local bridge | In progress (v0.1) |
-| Custom accent and background colours | In progress (v0.1) |
-| Colour filters and saturation / contrast / brightness | In progress (v0.1) |
-| Real FPS monitor (FPS, 1% low, frametime graph) | In progress (v0.1) |
-| Voice page: one-click Simple Voice Chat install + PK controls | In progress (v0.1) |
+| PK UI kit (buttons, switches, sliders, swatches, rail, skeletons) | Done (v0.1) |
+| PK Menu: 13 pages, search, scrolling, keyboard navigation, pause-menu button | Done (v0.1) |
+| PK loading screen (Mojang + PK co-branding, real progress) | Done (v0.1) |
+| PK lobby: Play, Quick Join with real pings, news, your skin, cards you can add and reorder | Done (v0.1) |
+| Theme, news, quick join and skin from PK Launcher over the local bridge | Done (v0.1), needs the launcher side |
+| Custom accent and background colours | Done (v0.1) |
+| Colour filters and saturation / contrast / brightness | Done (v0.1) |
+| Real FPS monitor (FPS, 1% and 0.1% low, frame-time graph) | Done (v0.1) |
+| One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
 | Discover: in-game mods, shaders, resource packs from Modrinth | Planned (v0.2) |
 | Ultra FPS Boost presets, FPS target mode, benchmark | Planned (v0.2) |
 | Motion blur | Planned (v0.2) |

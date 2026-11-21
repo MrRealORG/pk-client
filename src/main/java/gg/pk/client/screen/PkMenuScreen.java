@@ -217,8 +217,12 @@ public class PkMenuScreen extends Screen {
         rows.add(new Row(cursor, 12, (ctx, x, y, w) -> PkDraw.textFit(ctx, tr, title, x, y + 2, w, PkTheme.text())));
         cursor += 13;
         if (sub != null) {
-            rows.add(new Row(cursor, 10, (ctx, x, y, w) -> PkDraw.textFit(ctx, tr, sub, x, y, w, PkTheme.muted())));
-            cursor += 11;
+            List<net.minecraft.text.OrderedText> lines = tr.wrapLines(Text.literal(sub), Math.max(40, cw - 4));
+            int h = lines.size() * 10;
+            rows.add(new Row(cursor, h, (ctx, x, y, w) -> {
+                for (int i = 0; i < lines.size(); i++) ctx.drawText(tr, lines.get(i), x, y + i * 10, PkTheme.muted(), false);
+            }));
+            cursor += h + 1;
         }
         cursor += 5;
     }

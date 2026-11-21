@@ -1,0 +1,26 @@
+# Progress log
+
+## 2026-11-22 (night) — v0.1 foundations, tested in game on 1.21.4
+Done and checked in a running dev client (Xvfb, software GL):
+- PK loading screen with Mojang logo, PK co-branding, real progress, step label, classic toggle.
+- PK lobby (title screen): Play, Multiplayer, Realms, PK Menu, Edit lobby, skin hero (launcher skin or account skin),
+  cards you can add/remove/reorder (Quick Join with real pings, PK News, Clock, This session, Tip, Friends), bottom
+  bar with Options, Mods, Skins, Accounts, Language, Accessibility, Quit.
+- PK Menu (Right Shift, pause-menu button): 13 pages, search across pages/settings/mods, scrolling, keyboard nav.
+- Visuals: 9 colour filters + saturation/contrast/brightness, world only (HUD untouched). Checked in a world.
+- Performance: real FPS, 1% and 0.1% lows, frame-time graph, memory, render distance.
+- Voice: one-click Simple Voice Chat install from Modrinth (downloaded and SHA-512 verified in test), key list once installed.
+- Shaders: one-click Iris + Sodium install (same installer).
+- Settings: classic screens, reduce motion, UI sounds, launcher theme sync, accent and background colour swatches.
+- Bridge client: theme, news, quick join, skin.
+- 7 unit tests pass.
+
+Next:
+1. Discover store (Modrinth search with cards, filters to the running version, dependencies, plan view).
+2. Ultra FPS Boost presets + FPS target mode + benchmark.
+3. Motion blur, zoom, fullbright.
+4. Multi-version builds (1.21.1, 1.21.11) with Stonecutter.
+
+Known limits:
+- Hero skin is a 2D front view (3D idle model planned).
+- No Fabric pre-launch window exists, so the PK look starts with Mojang's first loading frame.
