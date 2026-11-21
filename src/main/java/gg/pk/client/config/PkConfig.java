@@ -1,0 +1,93 @@
+package gg.pk.client.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+
+/** Player settings for PK Client. Stored as JSON in config/pk-client.json. All access on the client thread. */
+public final class PkConfig {
+    private static final Logger LOG = LoggerFactory.getLogger("PK Client");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    // Screens
+    public boolean classicLoadingScreen = false;
+    public boolean classicTitleScreen = false;
+    // Look and feel
+    public boolean reduceMotion = false;
+    public boolean syncThemeWithLauncher = true;
+    public boolean uiSounds = true;
+    /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
+    public String customAccent = "";
+    /** Custom background as #RRGGBB, or empty for graphite / the launcher theme. */
+    public String customBackground = "";
+    // Colour filter (world only, HUD stays untouched)
+    public String colorFilter = "none";
+    public int filterSaturation = 100; // 0..200 %
+    public int filterContrast = 100;   // 50..150 %
+    public int filterBrightness = 100; // 50..150 %
+
+    private static transient PkConfig instance;
+    private static transient Path path;
+
+    public static synchronized PkConfig get() {
+        if (instance == null) instance = new PkConfig();
+        return instance;
+    }
+
+    public static synchronized void load(Path file) {
+        path = file;
+        PkConfig loaded = null;
+        if (Files.isRegularFile(file)) {
+            try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                loaded = GSON.fromJson(r, PkConfig.class);
+            } catch (IOException | JsonParseException e) {
+                LOG.warn("PK Client settings could not be read, using defaults", e);
+            }
+        }
+        instance = loaded == null ? new PkConfig() : loaded;
+        instance.sanitize();
+    }
+
+    /** Clamp values so a hand-edited file can never break the game. */
+    public void sanitize() {
+        if (colorFilter == null || !ColorFilter.isKnown(colorFilter)) colorFilter = "none";
+        filterSaturation = clamp(filterSaturation, 0, 200);
+        filterContrast = clamp(filterContrast, 50, 150);
+        filterBrightness = clamp(filterBrightness, 50, 150);
+        if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";
+        if (customBackground == null || (!customBackground.isEmpty() && gg.pk.client.util.Colors.parseHex(customBackground) == null)) customBackground = "";
+    }
+
+    public static synchronized void save() {
+        if (path == null) return;
+        PkConfig c = get();
+        c.sanitize();
+        try {
+            Files.createDirectories(path.getParent());
+            Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+            try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                GSON.toJson(c, w);
+            }
+            try {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            LOG.warn("PK Client settings could not be saved", e);
+        }
+    }
+
+    private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
+}
