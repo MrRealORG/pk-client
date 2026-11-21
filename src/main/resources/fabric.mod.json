@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "pk-client",
+  "version": "${version}",
+  "name": "PK Client",
+  "description": "The all-in-one in-game client for PK Launcher.",
+  "authors": ["Team RealHackers"],
+  "contact": { "homepage": "https://mrrealorg.github.io/pk-launcher-web/" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/pk-client/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["gg.pk.client.PkClient"]
+  },
+  "mixins": ["pk-client.mixins.json"],
+  "accessWidener": "pk-client.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": { "voicechat": "*" }
+}
