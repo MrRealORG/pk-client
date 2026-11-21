@@ -18,6 +18,8 @@ public final class BridgeMessages {
     public record Theme(Integer accent, Integer background, Integer panel, Integer text, Integer muted, Boolean reduceMotion) {}
     public record NewsItem(String title, String date) {}
     public record QuickJoin(String name, String address) {}
+    /** Skin the launcher shows for the active account: PNG bytes (64x64 or 64x32), arm model and name. */
+    public record Skin(byte[] png, boolean slim, String name) {}
 
     /** Returns the message type, or null when the text isn't a JSON object with a string "type". */
     public static JsonObject parse(String raw) {
@@ -71,6 +73,22 @@ public final class BridgeMessages {
             if (out.size() >= 8) break;
         }
         return out;
+    }
+
+    /** Parses {"type":"skin","png":"<base64>","slim":true,"name":"Steve"}. Returns null when the PNG is missing or too big. */
+    public static Skin skin(JsonObject o) {
+        String b64 = str(o, "png");
+        if (b64 == null || b64.length() > 400_000) return null;
+        byte[] png;
+        try {
+            png = java.util.Base64.getDecoder().decode(b64.replaceFirst("^data:image/png;base64,", "").trim());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        if (png.length < 8 || (png[0] & 0xFF) != 0x89 || png[1] != 'P' || png[2] != 'N' || png[3] != 'G') return null;
+        boolean slim = o.has("slim") && o.get("slim").isJsonPrimitive() && o.get("slim").getAsBoolean();
+        String name = str(o, "name");
+        return new Skin(png, slim, name == null ? null : limit(name, 16));
     }
 
     private static Integer color(JsonObject o, String key) { return Colors.parseHex(str(o, key)); }

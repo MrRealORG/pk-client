@@ -35,6 +35,7 @@ public final class PkBridge {
         void onNews(List<BridgeMessages.NewsItem> items);
         void onQuickJoin(List<BridgeMessages.QuickJoin> servers);
         void onState(State state);
+        void onSkin(BridgeMessages.Skin skin);
     }
 
     private final Executor gameThread;
@@ -176,6 +177,10 @@ public final class PkBridge {
                 var servers = BridgeMessages.quickJoin(o);
                 gameThread.execute(() -> listener.onQuickJoin(servers));
             }
+            case "skin" -> {
+                BridgeMessages.Skin sk = BridgeMessages.skin(o);
+                if (sk != null) gameThread.execute(() -> listener.onSkin(sk));
+            }
             default -> { /* unknown messages are ignored on purpose (newer launcher) */ }
         }
     }
@@ -198,6 +203,7 @@ public final class PkBridge {
             ws.sendText(simple("theme.get").toString(), true);
             ws.sendText(simple("news.list").toString(), true);
             ws.sendText(simple("quickjoin.list").toString(), true);
+            ws.sendText(simple("skin.get").toString(), true);
             ws.request(1);
         }
 

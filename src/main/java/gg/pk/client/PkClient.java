@@ -1,0 +1,121 @@
+package gg.pk.client;
+
+import gg.pk.client.bridge.BridgeMessages;
+import gg.pk.client.bridge.PkBridge;
+import gg.pk.client.config.PkConfig;
+import gg.pk.client.screen.PkMenuScreen;
+import gg.pk.client.theme.PkTheme;
+import gg.pk.client.ui.PkButton;
+import gg.pk.client.visual.ColorFilterRenderer;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.resource.ResourceType;
+import net.minecraft.util.Identifier;
+import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+
+public final class PkClient implements ClientModInitializer {
+    public static final String MOD_ID = "pk-client";
+    public static final Logger LOG = LoggerFactory.getLogger("PK Client");
+
+    public static KeyBinding menuKey;
+    private static PkBridge bridge;
+    private static List<BridgeMessages.NewsItem> news = List.of();
+    private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
+
+    @Override
+    public void onInitializeClient() {
+        PkConfig.load(FabricLoader.getInstance().getConfigDir().resolve("pk-client.json"));
+
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (menuKey.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new PkMenuScreen(null));
+            }
+        });
+
+        // PK Menu button in the pause menu (top-left corner, clear of vanilla buttons)
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (screen instanceof GameMenuScreen menu && menu.shouldShowMenu()) {
+                Screens.getButtons(screen).add(new PkButton(4, 4, 64, 16, "PK Menu", PkButton.Style.PRIMARY,
+                        () -> client.setScreen(new PkMenuScreen(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
+            }
+        });
+
+        ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
+            @Override
+            public Identifier getFabricId() { return Identifier.of(MOD_ID, "reload"); }
+
+            @Override
+            public void reload(ResourceManager manager) { ColorFilterRenderer.resetFailure(); }
+        });
+
+        bridge = new PkBridge(MinecraftClient.getInstance()::execute, new PkBridge.Listener() {
+            @Override
+            public void onTheme(BridgeMessages.Theme t) {
+                PkTheme.applyLauncherTokens(t.accent(), t.background(), t.panel(), t.text(), t.muted());
+                if (t.reduceMotion() != null && PkConfig.get().syncThemeWithLauncher) {
+                    PkConfig.get().reduceMotion = t.reduceMotion();
+                }
+            }
+
+            @Override
+            public void onNews(List<BridgeMessages.NewsItem> items) { news = List.copyOf(items); }
+
+            @Override
+            public void onQuickJoin(List<BridgeMessages.QuickJoin> servers) { launcherServers = List.copyOf(servers); }
+
+            @Override
+            public void onSkin(BridgeMessages.Skin skin) {
+                gg.pk.client.ui.SkinView.setLauncherSkin(skin.png(), skin.slim(), skin.name());
+            }
+
+            @Override
+            public void onState(PkBridge.State state) {
+                if (state != PkBridge.State.CONNECTED) PkTheme.clearLauncherTokens();
+            }
+        }, version(), mcVersion());
+        bridge.start();
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> bridge.close());
+        LOG.info("PK Client {} ready", version());
+    }
+
+    public static PkBridge bridge() { return bridge; }
+
+    public static boolean launcherConnected() { return bridge != null && bridge.isConnected(); }
+
+    public static List<BridgeMessages.NewsItem> news() { return news; }
+
+    public static List<BridgeMessages.QuickJoin> launcherServers() { return launcherServers; }
+
+    public static String version() {
+        return FabricLoader.getInstance().getModContainer(MOD_ID)
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev")
+                .replaceFirst("-mc.*$", "");
+    }
+
+    public static String mcVersion() { return SharedConstants.getGameVersion().getName(); }
+
+    public static String loaderVersion() {
+        return FabricLoader.getInstance().getModContainer("fabricloader")
+                .map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("?");
+    }
+}

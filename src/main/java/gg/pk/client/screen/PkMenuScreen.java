@@ -1,0 +1,802 @@
+package gg.pk.client.screen;
+
+import gg.pk.client.PkClient;
+import gg.pk.client.bridge.PkBridge;
+import gg.pk.client.config.ColorFilter;
+import gg.pk.client.config.PkConfig;
+import gg.pk.client.install.ModrinthInstaller;
+import gg.pk.client.theme.PkTheme;
+import gg.pk.client.ui.DynamicIcons;
+import gg.pk.client.ui.Icons;
+import gg.pk.client.ui.PkButton;
+import gg.pk.client.ui.PkDraw;
+import gg.pk.client.ui.PkSlider;
+import gg.pk.client.ui.PkSwatch;
+import gg.pk.client.ui.PkToggle;
+import gg.pk.client.ui.SkinView;
+import gg.pk.client.util.Colors;
+import gg.pk.client.util.Ease;
+import gg.pk.client.util.Search;
+import gg.pk.client.visual.ColorFilterRenderer;
+import gg.pk.client.visual.FrameStats;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.option.KeybindsScreen;
+import net.minecraft.client.gui.screen.pack.PackScreen;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+/** The PK Menu: one screen for everything, opened with Right Shift. */
+public class PkMenuScreen extends Screen {
+    public enum Page {
+        HOME("Home", Icons.HOME, "Your game at a glance"),
+        MODS("Mods", Icons.MODS, "Installed mods"),
+        SHADERS("Shaders", Icons.SHADERS, "Shader packs and Iris"),
+        PACKS("Resource Packs", Icons.PACKS, "Change how blocks and items look"),
+        SKINS("Skins", Icons.SKINS, "Your skin"),
+        ACCOUNTS("Accounts", Icons.ACCOUNTS, "Switch Minecraft accounts"),
+        VISUALS("Visuals", Icons.VISUALS, "Colour filters and how the world looks"),
+        PERFORMANCE("Performance", Icons.PERFORMANCE, "Real FPS and frame times"),
+        HUD("HUD", Icons.HUD, "Move and style what's on screen"),
+        PVP("PvP", Icons.PVP, "Keystrokes, CPS and more"),
+        VOICE("Voice", Icons.VOICE, "Talk to players near you"),
+        FRIENDS("Friends", Icons.FRIENDS, "Friends and parties"),
+        SETTINGS("Settings", Icons.SETTINGS, "Colours, keys and screens");
+
+        public final String title;
+        public final int icon;
+        public final String about;
+
+        Page(String title, int icon, String about) {
+            this.title = title;
+            this.icon = icon;
+            this.about = about;
+        }
+    }
+
+    /** Searchable settings: label, extra words, page. */
+    private record Entry(String label, String words, Page page) {}
+
+    private static final List<Entry> SETTINGS_INDEX = List.of(
+            new Entry("Classic Mojang loading screen", "splash loading screen mojang", Page.SETTINGS),
+            new Entry("Classic title screen", "lobby home title menu", Page.SETTINGS),
+            new Entry("Reduce motion", "animation motion calm", Page.SETTINGS),
+            new Entry("Sync theme with PK Launcher", "theme launcher colours", Page.SETTINGS),
+            new Entry("UI sounds", "click sound audio", Page.SETTINGS),
+            new Entry("Accent colour", "color colour theme red accent", Page.SETTINGS),
+            new Entry("Background colour", "color colour theme dark background", Page.SETTINGS),
+            new Entry("PK Menu key", "keybind right shift key controls", Page.SETTINGS),
+            new Entry("Colour filter", "color filter vivid warm cool sepia mono night colour blind", Page.VISUALS),
+            new Entry("Saturation", "color saturation", Page.VISUALS),
+            new Entry("Contrast", "contrast", Page.VISUALS),
+            new Entry("Brightness", "brightness gamma", Page.VISUALS),
+            new Entry("FPS monitor", "fps frames lag 1% low frame time memory ram", Page.PERFORMANCE),
+            new Entry("Install Iris shaders", "shaders iris sodium", Page.SHADERS),
+            new Entry("Install voice chat", "voice mic simple voice chat proximity", Page.VOICE),
+            new Entry("Open resource packs", "texture pack resource", Page.PACKS),
+            new Entry("Lobby cards", "lobby widgets title edit cards", Page.SETTINGS)
+    );
+
+    private static Page lastPage = Page.HOME;
+    private static ModrinthInstaller irisInstall;
+    private static ModrinthInstaller voiceInstall;
+
+    private final Screen parent;
+    private Page page;
+    private String query = "";
+    private boolean searchFocused;
+    private long openedAt;
+    private int railScroll;
+    private int contentScroll;
+    private long statsAt;
+    private int low1 = -1, low01 = -1;
+
+    // layout
+    private int wx, wy, ww, wh, headerH, railW, rowH, cx, cy, cw, ch;
+    private boolean iconRail;
+    private TextFieldWidget search;
+
+    // content model: rows positioned relative to content top, widgets placed by builder
+    private interface Op { void draw(DrawContext ctx, int x, int y, int w); }
+    private record Row(int y, int h, Op op) {}
+    private record Placed(ClickableWidget w, int relY) {}
+    private final List<Row> rows = new ArrayList<>();
+    private final List<Placed> placed = new ArrayList<>();
+    private int cursor;
+
+    public PkMenuScreen(Screen parent) { this(parent, null); }
+
+    public PkMenuScreen(Screen parent, Page start) {
+        super(Text.literal("PK Menu"));
+        this.parent = parent;
+        this.page = start != null ? start : lastPage;
+    }
+
+    // ---------------------------------------------------------------- layout
+
+    @Override
+    protected void init() {
+        if (openedAt == 0) openedAt = System.currentTimeMillis();
+        boolean small = this.width < 420 || this.height < 250;
+        int m = small ? 4 : 12;
+        ww = Math.min(this.width - 2 * m, 560);
+        wh = Math.min(this.height - 2 * m, 340);
+        wx = (this.width - ww) / 2;
+        wy = (this.height - wh) / 2;
+        headerH = 22;
+        iconRail = ww < 380;
+        railW = iconRail ? 24 : Math.min(124, Math.max(this.textRenderer.getWidth("Resource Packs") + 34, ww / 5));
+        int pages = Page.values().length;
+        int railAvail = wh - headerH - 6;
+        rowH = Math.max(14, Math.min(18, railAvail / pages));
+        cx = wx + railW + 10;
+        cy = wy + headerH + 4;
+        cw = wx + ww - 8 - cx;
+        ch = wy + wh - 6 - cy;
+
+        // header: search + close
+        int sx = cx, sw = Math.max(60, cw - 20);
+        search = new TextFieldWidget(this.textRenderer, sx + 16, wy + 8, sw - 20, 10, Text.literal("Search"));
+        search.setDrawsBackground(false);
+        search.setMaxLength(48);
+        search.setPlaceholder(Text.literal("Search pages, settings and mods").withColor(PkTheme.muted()));
+        search.setText(query);
+        search.setChangedListener(q -> {
+            if (!q.equals(query)) {
+                query = q;
+                contentScroll = 0;
+                searchFocused = true;
+                clearAndInit();
+            }
+        });
+        addDrawableChild(search);
+        PkButton close = new PkButton(wx + ww - 20, wy + 4, 16, 16, "\u00d7", PkButton.Style.GHOST, this::close);
+        close.setTooltip(Tooltip.of(Text.literal("Close (Esc)")));
+        addDrawableChild(close);
+
+        // rail
+        int maxScroll = Math.max(0, pages * rowH - railAvail);
+        railScroll = Math.max(0, Math.min(railScroll, maxScroll));
+        for (int i = 0; i < pages; i++) {
+            Page p = Page.values()[i];
+            int y = wy + headerH + 2 + i * rowH - railScroll;
+            PkButton b = new PkButton(wx + 4, y, railW - 4, rowH - 1, iconRail ? "" : p.title, PkButton.Style.RAIL, () -> openPage(p))
+                    .icon(p.icon).selected(p == page && query.isEmpty());
+            b.setMessage(Text.literal(p.title));
+            if (iconRail) b.setTooltip(Tooltip.of(Text.literal(p.title)));
+            b.visible = y >= wy + headerH && y + rowH <= wy + wh - 2;
+            addDrawableChild(b);
+        }
+
+        // content
+        rows.clear();
+        placed.clear();
+        cursor = 0;
+        if (!query.isBlank()) buildSearch();
+        else buildPage();
+        int contentH = cursor;
+        contentScroll = Math.max(0, Math.min(contentScroll, Math.max(0, contentH - ch)));
+        for (Placed pw : placed) {
+            int y = cy + pw.relY - contentScroll;
+            pw.w.setY(y);
+            pw.w.visible = y >= cy && y + pw.w.getHeight() <= cy + ch;
+            addDrawableChild(pw.w);
+        }
+        if (searchFocused) {
+            setFocused(search);
+            search.setFocused(true);
+        }
+    }
+
+    private void openPage(Page p) {
+        page = p;
+        lastPage = p;
+        query = "";
+        searchFocused = false;
+        contentScroll = 0;
+        clearAndInit();
+    }
+
+    // builder helpers ------------------------------------------------------
+
+    private void heading(String title, String sub) {
+        TextRenderer tr = this.textRenderer;
+        rows.add(new Row(cursor, 12, (ctx, x, y, w) -> PkDraw.textFit(ctx, tr, title, x, y + 2, w, PkTheme.text())));
+        cursor += 13;
+        if (sub != null) {
+            rows.add(new Row(cursor, 10, (ctx, x, y, w) -> PkDraw.textFit(ctx, tr, sub, x, y, w, PkTheme.muted())));
+            cursor += 11;
+        }
+        cursor += 5;
+    }
+
+    private void label(String text) { label(text, PkTheme.muted()); }
+
+    private void label(String text, int color) {
+        TextRenderer tr = this.textRenderer;
+        List<net.minecraft.text.OrderedText> lines = tr.wrapLines(Text.literal(text), Math.max(40, cw - 4));
+        int h = lines.size() * 10;
+        rows.add(new Row(cursor, h, (ctx, x, y, w) -> {
+            for (int i = 0; i < lines.size(); i++) ctx.drawText(tr, lines.get(i), x, y + i * 10, color == PkTheme.MUTED ? PkTheme.muted() : color, false);
+        }));
+        cursor += h + 4;
+    }
+
+    private void section(String title) {
+        TextRenderer tr = this.textRenderer;
+        cursor += 4;
+        rows.add(new Row(cursor, 10, (ctx, x, y, w) -> {
+            PkDraw.text(ctx, tr, title.toUpperCase(Locale.ROOT), x, y, PkTheme.muted());
+        }));
+        cursor += 13;
+    }
+
+    private <T extends ClickableWidget> T widget(T w, int height) {
+        w.setX(cx);
+        w.setWidth(cw);
+        w.setHeight(height);
+        placed.add(new Placed(w, cursor));
+        cursor += height + 3;
+        return w;
+    }
+
+    private void custom(int height, Op op) {
+        rows.add(new Row(cursor, height, op));
+        cursor += height + 4;
+    }
+
+    private void buttonsRow(PkButton... buttons) {
+        int x = cx;
+        for (PkButton b : buttons) {
+            int bw = Math.min(cw, this.textRenderer.getWidth(b.getMessage()) + 18);
+            if (x + bw > cx + cw && x > cx) { cursor += 19; x = cx; }
+            b.setX(x);
+            b.setWidth(bw);
+            b.setHeight(16);
+            placed.add(new Placed(b, cursor));
+            x += bw + 4;
+        }
+        cursor += 19;
+    }
+
+    private PkToggle toggle(String label, String hint, java.util.function.BooleanSupplier get, java.util.function.Consumer<Boolean> set) {
+        return widget(new PkToggle(0, 0, 0, 0, label, hint, get, v -> { set.accept(v); PkConfig.save(); }), hint != null ? 24 : 18);
+    }
+
+    // ---------------------------------------------------------------- pages
+
+    private void buildPage() {
+        switch (page) {
+            case HOME -> buildHome();
+            case MODS -> buildMods();
+            case SHADERS -> buildShaders();
+            case PACKS -> buildPacks();
+            case SKINS -> buildSkins();
+            case ACCOUNTS -> buildAccounts();
+            case VISUALS -> buildVisuals();
+            case PERFORMANCE -> buildPerformance();
+            case HUD -> comingLater(Page.HUD, "Drag-and-drop HUD editor with FPS, ping, coordinates, armor, potions and more.", "v0.4");
+            case PVP -> comingLater(Page.PVP, "Keystrokes, CPS, combo counter, toggle sprint and a crosshair editor.", "v0.4");
+            case VOICE -> buildVoice();
+            case FRIENDS -> {
+                heading("Friends", Page.FRIENDS.about);
+                label("Coming soon. Friends, parties and PK chat arrive when the PK online service is live. You'll never see a fake online status here.");
+            }
+            case SETTINGS -> buildSettings();
+        }
+    }
+
+    private void comingLater(Page p, String what, String version) {
+        heading(p.title, p.about);
+        label(what);
+        label("Coming in " + version + ".", PkTheme.text());
+    }
+
+    private void buildHome() {
+        String name = client.getSession().getUsername();
+        heading("Welcome back, " + name, "PK Client " + PkClient.version() + " \u00b7 Minecraft " + PkClient.mcVersion() + " \u00b7 Fabric " + PkClient.loaderVersion());
+        TextRenderer tr = this.textRenderer;
+        custom(46, (ctx, x, y, w) -> {
+            int half = (w - 6) / 2;
+            statCard(ctx, tr, x, y, half, 46, "FPS now", String.valueOf(client.getCurrentFps()));
+            statCard(ctx, tr, x + half + 6, y, w - half - 6, 46, "Playing", where());
+        });
+        custom(46, (ctx, x, y, w) -> {
+            int half = (w - 6) / 2;
+            statCard(ctx, tr, x, y, half, 46, "Mods loaded", String.valueOf(userMods().size()));
+            statCard(ctx, tr, x + half + 6, y, w - half - 6, 46, "PK Launcher", launcherStatus());
+        });
+        section("Quick settings");
+        widget(new PkButton(0, 0, 0, 0, "Colour filter: " + ColorFilter.byId(PkConfig.get().colorFilter).label, PkButton.Style.SECONDARY, () -> {
+            PkConfig.get().colorFilter = ColorFilter.byId(PkConfig.get().colorFilter).next().id;
+            PkConfig.save();
+            clearAndInit();
+        }).icon(Icons.VISUALS), 18);
+        toggle("Reduce motion", null, () -> PkConfig.get().reduceMotion, v -> PkConfig.get().reduceMotion = v);
+        toggle("UI sounds", null, () -> PkConfig.get().uiSounds, v -> PkConfig.get().uiSounds = v);
+        section("Go to");
+        buttonsRow(
+                new PkButton(0, 0, 0, 0, "Visuals", PkButton.Style.SECONDARY, () -> openPage(Page.VISUALS)).icon(Icons.VISUALS),
+                new PkButton(0, 0, 0, 0, "Performance", PkButton.Style.SECONDARY, () -> openPage(Page.PERFORMANCE)).icon(Icons.PERFORMANCE),
+                new PkButton(0, 0, 0, 0, "Voice", PkButton.Style.SECONDARY, () -> openPage(Page.VOICE)).icon(Icons.VOICE));
+    }
+
+    private void statCard(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String title, String value) {
+        PkDraw.panel(ctx, x, y, w, h);
+        PkDraw.textFit(ctx, tr, title, x + 7, y + 8, w - 14, PkTheme.muted());
+        PkDraw.textFit(ctx, tr, value, x + 7, y + 24, w - 14, PkTheme.text());
+    }
+
+    private String where() {
+        if (client.world == null) return "Not in a world";
+        if (client.isInSingleplayer()) return "Singleplayer";
+        var entry = client.getCurrentServerEntry();
+        return entry != null ? entry.address : "Multiplayer";
+    }
+
+    private static String launcherStatus() {
+        PkBridge b = PkClient.bridge();
+        if (b == null || b.state() == PkBridge.State.NOT_LAUNCHED_BY_PK) return "Not started from PK";
+        return switch (b.state()) {
+            case CONNECTED -> "Connected";
+            case CONNECTING -> "Connecting";
+            default -> "Reconnecting";
+        };
+    }
+
+    public static int userModCount() { return userMods().size(); }
+
+    private static List<ModContainer> userModsCache;
+
+    /** Mods the player installed (not Minecraft, Java, the loader or Fabric API's internal pieces). Fixed for a session. */
+    private static List<ModContainer> userMods() {
+        if (userModsCache != null) return userModsCache;
+        List<ModContainer> out = new ArrayList<>();
+        for (ModContainer mc : FabricLoader.getInstance().getAllMods()) {
+            String id = mc.getMetadata().getId();
+            if (mc.getContainingMod().isPresent()) continue;            // bundled pieces (e.g. Fabric API modules)
+            if (id.equals("minecraft") || id.equals("java") || id.equals("fabricloader") || id.equals("mixinextras")) continue;
+            if (mc.getMetadata().getType().equals("builtin")) continue;
+            if (mc.getMetadata().containsCustomValue("fabric-api:module-lifecycle")) continue; // Fabric API's own pieces
+            out.add(mc);
+        }
+        out.sort(Comparator.comparing(m -> m.getMetadata().getName().toLowerCase(Locale.ROOT)));
+        userModsCache = List.copyOf(out);
+        return userModsCache;
+    }
+
+    private void buildMods() {
+        List<ModContainer> mods = userMods();
+        heading("Mods", mods.size() + " installed \u00b7 Fabric " + PkClient.mcVersion());
+        TextRenderer tr = this.textRenderer;
+        for (ModContainer mod : mods) {
+            String name = mod.getMetadata().getName();
+            String desc = mod.getMetadata().getDescription();
+            String ver = mod.getMetadata().getVersion().getFriendlyString();
+            custom(26, (ctx, x, y, w) -> {
+                PkDraw.panel(ctx, x, y, w, 26);
+                DynamicIcons.drawMod(ctx, mod, x + 5, y + 5, 16);
+                int tx = x + 26;
+                int vw = Math.min(tr.getWidth(ver), w / 3);
+                PkDraw.textFit(ctx, tr, name, tx, y + 4, w - (tx - x) - vw - 12, PkTheme.text());
+                PkDraw.textFit(ctx, tr, ver, x + w - vw - 6, y + 4, vw, PkTheme.muted());
+                PkDraw.textFit(ctx, tr, desc == null ? "" : desc.replace('\n', ' '), tx, y + 14, w - (tx - x) - 6, PkTheme.muted());
+            });
+            cursor -= 2;
+        }
+        cursor += 4;
+        label("Turning mods on and off, updates and the in-game Discover store arrive in the next update.");
+    }
+
+    private void buildShaders() {
+        heading("Shaders", Page.SHADERS.about);
+        boolean iris = FabricLoader.getInstance().isModLoaded("iris");
+        if (iris) {
+            label("Iris is installed. Choose a shader pack in Options, Video Settings, Shader Packs. One-click shader packs arrive with Discover in the next update.", PkTheme.text());
+            return;
+        }
+        label("Shaders need Iris (and Sodium). PK installs them from Modrinth, checks every file, and they turn on after a restart.");
+        if (irisInstall == null) {
+            irisInstall = new ModrinthInstaller(PkClient.version(), PkClient.mcVersion())
+                    .add("sodium", "sodium", "Sodium", "needed for Iris")
+                    .add("iris", "iris", "Iris Shaders", "runs shader packs");
+        }
+        plan(irisInstall, "To use shaders:", "Install all");
+    }
+
+    private void buildVoice() {
+        heading("Voice", Page.VOICE.about);
+        boolean svc = FabricLoader.getInstance().isModLoaded("voicechat");
+        if (svc) {
+            label("Voice chat is on. It works on servers and LAN worlds that run Simple Voice Chat.", PkTheme.text());
+            section("Your voice keys");
+            TextRenderer tr = this.textRenderer;
+            for (KeyBinding kb : client.options.allKeys) {
+                if (!kb.getCategory().toLowerCase(Locale.ROOT).contains("voice")) continue;
+                String n = Text.translatable(kb.getTranslationKey()).getString();
+                String k = kb.getBoundKeyLocalizedText().getString();
+                custom(12, (ctx, x, y, w) -> {
+                    int kw = tr.getWidth(k);
+                    PkDraw.textFit(ctx, tr, n, x, y + 2, w - kw - 10, PkTheme.text());
+                    PkDraw.text(ctx, tr, k, x + w - kw, y + 2, PkTheme.muted());
+                });
+            }
+            buttonsRow(new PkButton(0, 0, 0, 0, "Change keys", PkButton.Style.SECONDARY, () -> client.setScreen(new KeybindsScreen(this, client.options))));
+            label("Mic picker, live level meter and per-player volume inside the PK Menu arrive in v0.4. PK Party Voice for any server comes later.");
+            return;
+        }
+        label("Proximity voice uses Simple Voice Chat by henkelmax. PK installs the official build from Modrinth in one click. It turns on after a restart, and your mic stays off until you turn voice on.");
+        if (voiceInstall == null) {
+            voiceInstall = new ModrinthInstaller(PkClient.version(), PkClient.mcVersion())
+                    .add("simple-voice-chat", "voicechat", "Simple Voice Chat", "proximity voice");
+        }
+        plan(voiceInstall, "To turn on voice:", "Install voice chat");
+    }
+
+    /** Plan view: the steps in plain words, live progress, one button. */
+    private void plan(ModrinthInstaller inst, String title, String buttonLabel) {
+        TextRenderer tr = this.textRenderer;
+        int h = 14 + inst.steps().size() * 14 + 6;
+        custom(h, (ctx, x, y, w) -> {
+            PkDraw.panel(ctx, x, y, w, h);
+            PkDraw.text(ctx, tr, title, x + 7, y + 6, PkTheme.text());
+            int ry = y + 20;
+            for (ModrinthInstaller.Step s : inst.steps()) {
+                String mark;
+                int color = PkTheme.muted();
+                String right = "";
+                switch (s.state) {
+                    case ALREADY -> { mark = "\u2713"; right = "Already installed"; }
+                    case DONE -> { mark = "\u2713"; color = PkTheme.accent(); right = "Ready after restart"; }
+                    case CHECKING -> { mark = "\u2022"; right = "Checking"; }
+                    case DOWNLOADING -> {
+                        mark = "\u2022";
+                        right = s.total > 0 ? ModrinthInstaller.size(s.bytes) + " of " + ModrinthInstaller.size(s.total) : ModrinthInstaller.size(s.bytes);
+                    }
+                    case FAILED -> { mark = "!"; color = 0xFFFF6B73; right = s.error == null ? "Failed" : s.error; }
+                    default -> { mark = "\u2022"; right = s.reason; }
+                }
+                PkDraw.text(ctx, tr, mark, x + 9, ry, color);
+                int rw = Math.min(tr.getWidth(right), w / 2);
+                PkDraw.textFit(ctx, tr, s.name, x + 20, ry, w - rw - 34, PkTheme.text());
+                PkDraw.textFit(ctx, tr, right, x + w - rw - 7, ry, rw, s.state == ModrinthInstaller.StepState.FAILED ? 0xFFFF6B73 : PkTheme.muted());
+                if (s.state == ModrinthInstaller.StepState.DOWNLOADING && s.total > 0) {
+                    int bw = w - 28;
+                    PkDraw.rect(ctx, x + 20, ry + 10, bw, 1, PkTheme.border());
+                    PkDraw.rect(ctx, x + 20, ry + 10, (int) (bw * Math.min(1.0, s.bytes / (double) s.total)), 1, PkTheme.accent());
+                }
+                ry += 14;
+            }
+        });
+        if (inst.nothingToDo()) return;
+        if (inst.isFinished() && !inst.anyFailed()) {
+            label("Installed. Restart the game to turn it on.", PkTheme.text());
+            buttonsRow(new PkButton(0, 0, 0, 0, "Quit game", PkButton.Style.SECONDARY, client::scheduleStop));
+            return;
+        }
+        PkButton go = new PkButton(0, 0, 0, 0, inst.isRunning() ? "Installing\u2026" : (inst.anyFailed() ? "Try again" : buttonLabel),
+                PkButton.Style.PRIMARY, () -> { inst.start(); clearAndInit(); });
+        go.active = !inst.isRunning();
+        buttonsRow(go);
+    }
+
+    private void buildPacks() {
+        heading("Resource Packs", Page.PACKS.about);
+        label("Packs apply right away, no restart needed. Browsing and one-click installs from Modrinth arrive with Discover in the next update.");
+        buttonsRow(
+                new PkButton(0, 0, 0, 0, "Choose packs", PkButton.Style.PRIMARY, () -> client.setScreen(new PackScreen(
+                        client.getResourcePackManager(),
+                        manager -> { client.options.refreshResourcePacks(manager); client.setScreen(this); },
+                        client.getResourcePackDir(), Text.translatable("resourcePack.title")))).icon(Icons.PACKS),
+                new PkButton(0, 0, 0, 0, "Open packs folder", PkButton.Style.SECONDARY,
+                        () -> Util.getOperatingSystem().open(client.getResourcePackDir())));
+    }
+
+    private void buildSkins() {
+        heading("Skins", Page.SKINS.about);
+        custom(76, (ctx, x, y, w) -> {
+            PkDraw.panel(ctx, x, y, w, 76);
+            PkDraw.soft(ctx, x + 1, y + 1, 60, 74, PkTheme.accent());
+            SkinView.draw(ctx, x + 31, y + 72, 64);
+            String n = SkinView.launcherName() != null ? SkinView.launcherName() : client.getSession().getUsername();
+            PkDraw.textFit(ctx, this.textRenderer, n, x + 70, y + 26, w - 76, PkTheme.text());
+            PkDraw.textFit(ctx, this.textRenderer, SkinView.launcherName() != null ? "Skin from PK Launcher" : "Skin from your account",
+                    x + 70, y + 38, w - 76, PkTheme.muted());
+        });
+        if (PkClient.launcherConnected()) label("Uploading a new skin, skin history and capes arrive in v0.3.");
+        else label("Open PK Launcher to change your skin. Uploading, skin history and capes arrive in v0.3.");
+    }
+
+    private void buildAccounts() {
+        heading("Accounts", Page.ACCOUNTS.about);
+        label("Signed in as " + client.getSession().getUsername() + ".", PkTheme.text());
+        if (PkClient.launcherConnected()) label("Switching between your PK Launcher accounts without a restart arrives in v0.3.");
+        else label("Open PK Launcher to use this. Switching accounts in game arrives in v0.3.");
+    }
+
+    private void buildVisuals() {
+        heading("Visuals", "Changes the world only. Your HUD and menus stay the same.");
+        section("Colour filter");
+        TextRenderer tr = this.textRenderer;
+        int perRow = Math.max(1, (cw + 4) / 96);
+        int bw = (cw - (perRow - 1) * 4) / perRow;
+        ColorFilter[] all = ColorFilter.values();
+        for (int i = 0; i < all.length; i += perRow) {
+            for (int j = 0; j < perRow && i + j < all.length; j++) {
+                ColorFilter f = all[i + j];
+                PkButton b = new PkButton(cx + j * (bw + 4), 0, bw, 16, f.label,
+                        f.id.equals(PkConfig.get().colorFilter) ? PkButton.Style.PRIMARY : PkButton.Style.SECONDARY, () -> {
+                    PkConfig.get().colorFilter = f.id;
+                    PkConfig.save();
+                    clearAndInit();
+                });
+                placed.add(new Placed(b, cursor));
+            }
+            cursor += 19;
+        }
+        section("Fine tune");
+        widget(new PkSlider(0, 0, 0, 0, "Saturation", 0, 200, () -> PkConfig.get().filterSaturation,
+                v -> { PkConfig.get().filterSaturation = v; PkConfig.save(); }, v -> v + "%"), 18);
+        widget(new PkSlider(0, 0, 0, 0, "Contrast", 50, 150, () -> PkConfig.get().filterContrast,
+                v -> { PkConfig.get().filterContrast = v; PkConfig.save(); }, v -> v + "%"), 18);
+        widget(new PkSlider(0, 0, 0, 0, "Brightness", 50, 150, () -> PkConfig.get().filterBrightness,
+                v -> { PkConfig.get().filterBrightness = v; PkConfig.save(); }, v -> v + "%"), 18);
+        buttonsRow(new PkButton(0, 0, 0, 0, "Reset", PkButton.Style.SECONDARY, () -> {
+            PkConfig c = PkConfig.get();
+            c.colorFilter = "none";
+            c.filterSaturation = 100;
+            c.filterContrast = 100;
+            c.filterBrightness = 100;
+            PkConfig.save();
+            clearAndInit();
+        }));
+        if (client.world == null) label("Join a world to see the filter.");
+        else if (ColorFilterRenderer.isActive()) label("Filter on.", PkTheme.text());
+        section("Coming next");
+        label("Motion blur, zoom, fullbright, crosshair editor and particle controls arrive in the next updates.");
+    }
+
+    private void buildPerformance() {
+        heading("Performance", "Real numbers from this PC. Nothing here is estimated.");
+        TextRenderer tr = this.textRenderer;
+        custom(46, (ctx, x, y, w) -> {
+            refreshLows();
+            int third = (w - 12) / 3;
+            statCard(ctx, tr, x, y, third, 46, "FPS now", String.valueOf(client.getCurrentFps()));
+            statCard(ctx, tr, x + third + 6, y, third, 46, "1% low", low1 < 0 ? "Measuring" : String.valueOf(low1));
+            statCard(ctx, tr, x + 2 * (third + 6), y, w - 2 * (third + 6), 46, "0.1% low", low01 < 0 ? "Measuring" : String.valueOf(low01));
+        });
+        custom(58, (ctx, x, y, w) -> {
+            PkDraw.panel(ctx, x, y, w, 58);
+            PkDraw.text(ctx, tr, "Frame time", x + 7, y + 5, PkTheme.muted());
+            int gx = x + 7, gy = y + 16, gw = w - 14, gh = 36;
+            PkDraw.rect(ctx, gx, gy + gh - 1, gw, 1, PkTheme.border());
+            int n = Math.min(gw, FrameStats.samples());
+            float worst = 1f;
+            for (int i = 0; i < n; i++) worst = Math.max(worst, FrameStats.frameMs(i));
+            float scale = Math.max(33.4f, worst);
+            for (int i = 0; i < n; i++) {
+                float ms = FrameStats.frameMs(i);
+                int bh = Math.max(1, Math.min(gh, Math.round(ms / scale * gh)));
+                ctx.fill(gx + gw - 1 - i, gy + gh - bh, gx + gw - i, gy + gh, ms > 33.4f ? 0xFFFF6B73 : PkTheme.accent());
+            }
+            String peak = String.format(Locale.ROOT, "worst %.1f ms", worst);
+            PkDraw.text(ctx, tr, peak, x + w - 7 - tr.getWidth(peak), y + 5, PkTheme.muted());
+        });
+        custom(46, (ctx, x, y, w) -> {
+            Runtime rt = Runtime.getRuntime();
+            long used = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024);
+            long max = rt.maxMemory() / (1024 * 1024);
+            int half = (w - 6) / 2;
+            statCard(ctx, tr, x, y, half, 46, "Memory", used + " / " + max + " MB");
+            statCard(ctx, tr, x + half + 6, y, w - half - 6, 46, "Render distance", client.options.getViewDistance().getValue() + " chunks");
+        });
+        label("Ultra FPS Boost presets, FPS target mode and the benchmark arrive in the next update.");
+    }
+
+    private void refreshLows() {
+        long now = System.currentTimeMillis();
+        if (now - statsAt < 500) return;
+        statsAt = now;
+        low1 = FrameStats.lowFps(0.01);
+        low01 = FrameStats.lowFps(0.001);
+    }
+
+    private void buildSettings() {
+        heading("Settings", Page.SETTINGS.about);
+        section("Screens");
+        toggle("Classic Mojang loading screen", "Use Mojang's red loading screen", () -> PkConfig.get().classicLoadingScreen, v -> PkConfig.get().classicLoadingScreen = v);
+        toggle("Classic title screen", "Use the vanilla title screen instead of the PK lobby", () -> PkConfig.get().classicTitleScreen, v -> PkConfig.get().classicTitleScreen = v);
+        section("Look and feel");
+        toggle("Reduce motion", "Turn off animations", () -> PkConfig.get().reduceMotion, v -> PkConfig.get().reduceMotion = v);
+        toggle("UI sounds", "Quiet clicks in PK screens", () -> PkConfig.get().uiSounds, v -> PkConfig.get().uiSounds = v);
+        toggle("Sync theme with PK Launcher", PkClient.launcherConnected() ? "Using your launcher theme" : "Open PK Launcher to sync",
+                () -> PkConfig.get().syncThemeWithLauncher, v -> PkConfig.get().syncThemeWithLauncher = v);
+
+        section("Accent colour");
+        swatches(PkTheme.ACCENT_SWATCHES, () -> PkConfig.get().customAccent, v -> PkConfig.get().customAccent = v);
+        section("Background colour");
+        swatches(PkTheme.BACKGROUND_SWATCHES, () -> PkConfig.get().customBackground, v -> PkConfig.get().customBackground = v);
+
+        section("Keys");
+        String key = PkClient.menuKey == null ? "" : PkClient.menuKey.getBoundKeyLocalizedText().getString();
+        label("Open PK Menu: " + key, PkTheme.text());
+        buttonsRow(new PkButton(0, 0, 0, 0, "Change keys", PkButton.Style.SECONDARY, () -> client.setScreen(new KeybindsScreen(this, client.options))));
+        section("PK Launcher");
+        label(launcherStatus() + ".");
+    }
+
+    private void swatches(int[] colors, java.util.function.Supplier<String> get, java.util.function.Consumer<String> set) {
+        int size = 14, gap = 6;
+        int x = cx;
+        PkButton def = new PkButton(0, 0, 0, 0, "Default", get.get().isEmpty() ? PkButton.Style.PRIMARY : PkButton.Style.SECONDARY, () -> {
+            set.accept("");
+            PkConfig.save();
+            clearAndInit();
+        });
+        int dw = this.textRenderer.getWidth("Default") + 16;
+        def.setX(x);
+        def.setWidth(dw);
+        def.setHeight(size + 2);
+        placed.add(new Placed(def, cursor));
+        x += dw + gap + 2;
+        for (int c : colors) {
+            if (x + size > cx + cw) { cursor += size + gap; x = cx; }
+            String hex = Colors.toHex(c);
+            PkSwatch s = new PkSwatch(x, 0, size, c, hex, () -> hex.equalsIgnoreCase(get.get()), () -> {
+                set.accept(hex);
+                PkConfig.save();
+                clearAndInit();
+            });
+            placed.add(new Placed(s, cursor + 1));
+            x += size + gap;
+        }
+        cursor += size + gap + 2;
+    }
+
+    private void buildSearch() {
+        heading("Search", "Results for \u201c" + query.trim() + "\u201d");
+        int found = 0;
+        for (Page p : Page.values()) {
+            if (Search.matches(query, p.title, p.about)) {
+                widget(new PkButton(0, 0, 0, 0, p.title, PkButton.Style.GHOST, () -> openPage(p)).icon(p.icon).subtitle("Page \u00b7 " + p.about), 26);
+                found++;
+            }
+        }
+        for (Entry e : SETTINGS_INDEX) {
+            if (Search.matches(query, e.label, e.words)) {
+                widget(new PkButton(0, 0, 0, 0, e.label, PkButton.Style.GHOST, () -> openPage(e.page)).icon(e.page.icon).subtitle("Setting \u00b7 " + e.page.title), 26);
+                found++;
+            }
+        }
+        for (ModContainer mod : userMods()) {
+            if (Search.matches(query, mod.getMetadata().getName(), mod.getMetadata().getDescription())) {
+                widget(new PkButton(0, 0, 0, 0, mod.getMetadata().getName(), PkButton.Style.GHOST, () -> openPage(Page.MODS)).icon(Icons.MODS).subtitle("Mod"), 26);
+                found++;
+                if (found > 40) break;
+            }
+        }
+        if (found == 0) label("Nothing found. Try another word.");
+    }
+
+    // ---------------------------------------------------------------- input
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        int step = (int) Math.round(-vertical * 20);
+        if (mouseX >= wx && mouseX < wx + railW + 4 && mouseY >= wy + headerH) {
+            railScroll += step;
+            clearAndInit();
+            return true;
+        }
+        if (mouseX >= cx && mouseX < cx + cw && mouseY >= cy && mouseY < cy + ch) {
+            int before = contentScroll;
+            contentScroll += step;
+            clearAndInit();
+            return contentScroll != before || true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        boolean typing = search != null && search.isFocused();
+        if (!typing && PkClient.menuKey != null && PkClient.menuKey.matchesKey(keyCode, scanCode)) {
+            close();
+            return true;
+        }
+        if (typing && keyCode == GLFW.GLFW_KEY_ESCAPE && !query.isEmpty()) {
+            search.setText("");
+            return true;
+        }
+        if (!typing && (keyCode == GLFW.GLFW_KEY_PAGE_DOWN || keyCode == GLFW.GLFW_KEY_PAGE_UP)) {
+            contentScroll += keyCode == GLFW.GLFW_KEY_PAGE_DOWN ? ch - 20 : -(ch - 20);
+            clearAndInit();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        boolean r = super.mouseClicked(mouseX, mouseY, button);
+        searchFocused = search != null && search.isFocused();
+        return r;
+    }
+
+    @Override
+    public void close() {
+        client.setScreen(parent);
+    }
+
+    @Override
+    public void tick() {
+        // keep install progress moving on screen and pick up the result when a background install ends
+        if ((irisInstall != null && irisInstall.isRunning()) || (voiceInstall != null && voiceInstall.isRunning())) {
+            wasRunning = true;
+        } else if (wasRunning) {
+            wasRunning = false;
+            clearAndInit();
+        }
+    }
+
+    private boolean wasRunning;
+
+    // ---------------------------------------------------------------- render
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        float p = Ease.progress(openedAt, 200);
+        if (client.world == null) ctx.fill(0, 0, this.width, this.height, PkTheme.background());
+        else ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF000000, 0.55f * p));
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(0f, (1f - p) * 8f, 0f);
+        super.render(ctx, mouseX, mouseY, delta);
+        ctx.getMatrices().pop();
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        TextRenderer tr = this.textRenderer;
+        // window
+        PkDraw.panel(ctx, wx, wy, ww, wh, PkTheme.background());
+        // header
+        PkDraw.rect(ctx, wx + 1, wy + headerH, ww - 2, 1, PkTheme.border());
+        PkDraw.mark(ctx, wx + 6, wy + 5, 12);
+        if (!iconRail) PkDraw.text(ctx, tr, "PK Menu", wx + 22, wy + 7, PkTheme.text());
+        // search box
+        int sx = cx, sw = Math.max(60, cw - 20);
+        PkDraw.panel(ctx, sx, wy + 4, sw, 15, PkTheme.panel());
+        PkDraw.icon(ctx, Icons.SEARCH, sx + 4, wy + 7, 9, PkTheme.muted());
+        // rail separator
+        PkDraw.rect(ctx, wx + railW + 4, wy + headerH + 1, 1, wh - headerH - 2, PkTheme.border());
+        // content rows
+        ctx.enableScissor(cx - 1, cy, cx + cw + 1, cy + ch);
+        for (Row r : rows) {
+            int y = cy + r.y - contentScroll;
+            if (y + r.h < cy || y > cy + ch) continue;
+            r.op.draw(ctx, cx, y, cw);
+        }
+        ctx.disableScissor();
+        // scroll hint
+        int contentH = cursor;
+        if (contentH > ch) {
+            int barH = Math.max(12, ch * ch / contentH);
+            int barY = cy + (int) ((ch - barH) * (contentScroll / (double) Math.max(1, contentH - ch)));
+            PkDraw.rect(ctx, wx + ww - 4, barY, 2, barH, PkTheme.border());
+        }
+    }
+}
