@@ -27,6 +27,8 @@ public class GlassButton extends PressableWidget {
     private String detail;
     private float hover;
     private long last = System.currentTimeMillis();
+    private long appearAt;          // entrance animation start; 0 = no animation
+    private float fade = 1f;
 
     public GlassButton(int x, int y, int w, int h, String label, Runnable action) {
         super(x, y, w, h, Text.literal(label));
@@ -38,6 +40,18 @@ public class GlassButton extends PressableWidget {
     public GlassButton sprite(Identifier id) { this.sprite = id; return this; }
     /** Square icon button; the label becomes the tooltip. */
     public GlassButton iconOnly() { this.iconOnly = true; setTooltip(Tooltip.of(getMessage())); return this; }
+    /** Glide up and fade in, starting delayMs from now (skipped with Reduce motion). */
+    public GlassButton appear(long delayMs) {
+        if (!PkConfig.get().reduceMotion) appearAt = System.currentTimeMillis() + delayMs;
+        return this;
+    }
+
+    private int f(int color) {
+        if (fade >= 1f) return color;
+        int a = (int) ((color >>> 24) * fade);
+        return (a << 24) | (color & 0xFFFFFF);
+    }
+
     /** Small muted text after the label (e.g. the world name on Continue). */
     public GlassButton detail(String d) { this.detail = d; return this; }
 
@@ -54,22 +68,32 @@ public class GlassButton extends PressableWidget {
         hover = PkConfig.get().reduceMotion ? (hot ? 1f : 0f) : Ease.approach(hover, hot ? 1f : 0f, now - last, 140f);
         last = now;
         TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-        int x = getX(), y = getY(), w = getWidth(), h = getHeight();
+        fade = 1f;
+        int slide = 0;
+        if (appearAt != 0) {
+            float t = Math.max(0f, Math.min(1f, (now - appearAt) / 380f));
+            if (t >= 1f) appearAt = 0;
+            fade = Ease.outCubic(t);
+            slide = Math.round((1 - fade) * 8);
+            if (fade < 0.06f) return;
+        }
+        int x = getX(), y = getY() + slide, w = getWidth(), h = getHeight();
         float r = Math.min(5f, h / 2f);
         int text;
         if (primary && this.active) {
             int fill = Colors.mix(PkTheme.accent(), Colors.lighten(PkTheme.accent(), 22), hover);
-            Round.fill(ctx, x, y, w, h, r, fill);
+            Round.fill(ctx, x, y, w, h, r, f(fill));
             text = Colors.readableTextOn(fill);
         } else {
             float a = this.active ? 0.42f + 0.18f * hover : 0.28f;
-            Round.fill(ctx, x, y, w, h, r, Colors.withAlpha(0xFF0E0F12, a));
-            if (hover > 0.01f) Round.fill(ctx, x, y, w, h, r, Colors.withAlpha(0xFFFFFFFF, 0.08f * hover));
-            Round.outline(ctx, x, y, w, h, r, Colors.withAlpha(0xFFFFFFFF, 0.10f + 0.22f * hover));
+            Round.fill(ctx, x, y, w, h, r, f(Colors.withAlpha(0xFF0E0F12, a)));
+            if (hover > 0.01f) Round.fill(ctx, x, y, w, h, r, f(Colors.withAlpha(0xFFFFFFFF, 0.08f * hover)));
+            Round.outline(ctx, x, y, w, h, r, f(Colors.withAlpha(0xFFFFFFFF, 0.10f + 0.22f * hover)));
             text = this.active ? 0xFFFFFFFF : 0xFF7E828A;
         }
         if (this.isFocused() && !this.isHovered()) Round.outline(ctx, x - 1, y - 1, w + 2, h + 2, r + 1, PkTheme.accent());
 
+        text = f(text);
         int is = Math.min(10, h - 8);
         if (iconOnly) {
             int ix = x + (w - is) / 2, iy = y + (h - is) / 2;

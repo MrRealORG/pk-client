@@ -103,6 +103,7 @@ public final class PkClient implements ClientModInitializer {
             }
         }, version(), mcVersion());
         bridge.start();
+        gg.pk.client.install.Discover.init(version());
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> bridge.close());
         // Fabric turns PK Look on the first time it sees it, but only in memory. Save it to options.txt right away,
         // so a first session that closes without touching options does not lose the PK look on the next start.

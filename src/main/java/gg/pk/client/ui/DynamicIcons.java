@@ -58,6 +58,20 @@ public final class DynamicIcons {
         draw(ctx, CACHE.get(key), x, y, size);
     }
 
+    /** Draws a web image (PNG) such as a Modrinth project icon; a calm placeholder until it loads or if it can't. */
+    public static void drawUrl(DrawContext ctx, String url, int x, int y, int size) {
+        if (url == null || url.isBlank() || !url.startsWith("https://")) { draw(ctx, MISSING, x, y, size); return; }
+        String key = "web/" + Integer.toHexString(url.hashCode());
+        if (!CACHE.containsKey(key)) {
+            CACHE.put(key, MISSING);
+            IO.execute(() -> {
+                byte[] b = gg.pk.client.install.Discover.fetchBytes(url, 512 * 1024);
+                if (b != null && b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P') decodeAndUpload(key, b);
+            });
+        }
+        draw(ctx, CACHE.get(key), x, y, size);
+    }
+
     private static void draw(DrawContext ctx, Icon icon, int x, int y, int size) {
         if (icon == null || icon.id() == null) {
             PkDraw.soft(ctx, x, y, size, size, gg.pk.client.theme.PkTheme.panelRaised());

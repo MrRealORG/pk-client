@@ -1,0 +1,1 @@
+{"providers": [{"type": "space", "advances": {" ": 4}}, {"type": "bitmap", "file": "pk-client:font/blockletter.png", "ascent": 7, "height": 8, "chars": ["!\"#$%&'()*+,-./0", "123456789:;<=>?@", "ABCDEFGHIJKLMNOP", "QRSTUVWXYZ[]_abc", "defghijklmnopqrs", "tuvwxyz ·×–—‘’“”", "←→↓↗▶★\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"]}]}

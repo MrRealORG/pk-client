@@ -60,7 +60,8 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Colour filters and saturation / contrast / brightness | Done (v0.1) |
 | Real FPS monitor (FPS, 1% and 0.1% low, frame-time graph) | Done (v0.1) |
 | One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
-| Minimal main menu: full-screen world, PK logo, rounded see-through buttons, smooth Inter font, account and coins in the corners | Done |
+| Home screen in the PK Launcher style: Ready to Play hero with your player, Continue, Quick Join with live player counts, News, Your game, coins | Done |
+| Discover: search Modrinth and install mods, resource packs and shaders in one click (version matched, SHA-512 checked, Use now for packs) | Done |
 | PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
 | Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
 | PK Coins in the lobby and PK Menu (from PK Launcher) | Done, needs the launcher side |
@@ -118,4 +119,6 @@ features that need it say so.
 - PK Client © Team RealHackers. All rights reserved. See [`LICENSE`](LICENSE).
 
 ## Fonts
-PK screens use [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font License 1.1 (see `licenses/inter-OFL.txt`).
+PK screens use [Inter](https://rsms.me/inter/) by Rasmus Andersson and PK Blockletter from the PK Launcher site, both under the SIL Open Font License 1.1 (see `licenses/`).
+
+![Discover](docs/screenshots/discover.png)

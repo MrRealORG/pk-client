@@ -4,7 +4,9 @@ import gg.pk.client.PkClient;
 import gg.pk.client.bridge.PkBridge;
 import gg.pk.client.config.ColorFilter;
 import gg.pk.client.config.PkConfig;
+import gg.pk.client.install.Discover;
 import gg.pk.client.install.ModrinthInstaller;
+import gg.pk.client.ui.PkFont;
 import gg.pk.client.theme.PkTheme;
 import gg.pk.client.ui.DynamicIcons;
 import gg.pk.client.ui.Icons;
@@ -185,6 +187,9 @@ public class PkMenuScreen extends Screen {
         // content
         rows.clear();
         placed.clear();
+        discoverRefresh.clear();
+        discoverField = null;
+        discoverKind = null;
         cursor = 0;
         if (!query.isBlank()) buildSearch();
         else buildPage();
@@ -196,7 +201,11 @@ public class PkMenuScreen extends Screen {
             pw.w.visible = y >= cy && y + pw.w.getHeight() <= cy + ch;
             addDrawableChild(pw.w);
         }
-        if (searchFocused) {
+        for (Runnable r : discoverRefresh) r.run();
+        if (discoverFocused && discoverField != null && discoverField.visible) {
+            setFocused(discoverField);
+            discoverField.setFocused(true);
+        } else if (searchFocused) {
             setFocused(search);
             search.setFocused(true);
         }
@@ -271,7 +280,7 @@ public class PkMenuScreen extends Screen {
     private void buttonsRow(PkButton... buttons) {
         int x = cx;
         for (PkButton b : buttons) {
-            int bw = Math.min(cw, gg.pk.client.ui.PkFont.width(this.textRenderer, b.getMessage().getString()) + 18);
+            int bw = Math.min(cw, gg.pk.client.ui.PkFont.width(this.textRenderer, b.getMessage().getString()) + 18 + (b.hasIcon() ? 14 : 0));
             if (x + bw > cx + cw && x > cx) { cursor += 19; x = cx; }
             b.setX(x);
             b.setWidth(bw);
@@ -410,14 +419,16 @@ public class PkMenuScreen extends Screen {
             cursor -= 2;
         }
         cursor += 4;
-        label("Turning mods on and off, updates and the in-game Discover store arrive in the next update.");
+        discover(Discover.Kind.MOD);
     }
 
     private void buildShaders() {
         heading("Shaders", Page.SHADERS.about);
         boolean iris = FabricLoader.getInstance().isModLoaded("iris");
         if (iris) {
-            label("Iris is installed. Choose a shader pack in Options, Video Settings, Shader Packs. One-click shader packs arrive with Discover in the next update.", PkTheme.text());
+            label("Iris is installed. Get a shader pack below, then press Pick to turn it on.", PkTheme.text());
+            buttonsRow(new PkButton(0, 0, 0, 0, "Shader packs", PkButton.Style.SECONDARY, this::openShaderPicker));
+            discover(Discover.Kind.SHADER);
             return;
         }
         label("Shaders need Iris (and Sodium). PK installs them from Modrinth, checks every file, and they turn on after a restart.");
@@ -505,9 +516,156 @@ public class PkMenuScreen extends Screen {
         buttonsRow(go);
     }
 
+    private String discoverSnapshot() {
+        StringBuilder b = new StringBuilder();
+        for (Discover.Kind k : Discover.Kind.values()) {
+            Discover.Search sr = Discover.search(k);
+            b.append(sr.loading).append(sr.hits.size()).append(sr.error != null);
+        }
+        return b.toString();
+    }
+
+    /** Discover: search Modrinth and install with one click, right inside the page. */
+    private void discover(Discover.Kind kind) {
+        TextRenderer tr = this.textRenderer;
+        Discover.Search sr = Discover.search(kind);
+        discoverKind = kind;
+        if (sr.hits.isEmpty() && !sr.loading && sr.error == null && sr.query.isEmpty() && discoverPending == null) {
+            sr.run("", PkClient.mcVersion(), () -> client.execute(() -> { if (client.currentScreen == this) clearAndInit(); }));
+        }
+        section("Get more from Modrinth");
+        // search box
+        int boxY = cursor;
+        custom(18, (ctx, x, y, w) -> {
+            PkDraw.panel(ctx, x, y, w, 18, PkTheme.panelRaised());
+            PkDraw.icon(ctx, Icons.SEARCH, x + 5, y + 4, 9, PkTheme.muted());
+        });
+        TextFieldWidget f = new TextFieldWidget(tr, cx + 18, 0, cw - 24, 10, Text.literal("Search Modrinth"));
+        f.setDrawsBackground(false);
+        f.setMaxLength(60);
+        f.setText(discoverPending != null ? discoverPending : sr.query);
+        f.setPlaceholder(Text.literal("Search " + kind.title.toLowerCase(Locale.ROOT) + " on Modrinth").withColor(PkTheme.muted()));
+        f.setChangedListener(t -> { discoverPending = t; discoverTypedAt = System.currentTimeMillis(); discoverFocused = true; });
+        f.setX(cx + 18);
+        placed.add(new Placed(f, boxY + 5));
+        discoverField = f;
+
+        if (sr.loading && sr.hits.isEmpty()) {
+            for (int i = 0; i < 3; i++) custom(30, (ctx, x, y, w) -> PkDraw.skeleton(ctx, x, y, w, 30));
+            return;
+        }
+        if (sr.error != null) {
+            label(sr.error, 0xFFFF6B73);
+            buttonsRow(new PkButton(0, 0, 0, 0, "Try again", PkButton.Style.SECONDARY,
+                    () -> sr.run(sr.query, PkClient.mcVersion(), () -> client.execute(() -> { if (client.currentScreen == this) clearAndInit(); }))));
+            return;
+        }
+        if (sr.hits.isEmpty()) {
+            label(sr.loading ? "Searching\u2026" : "Nothing found for Minecraft " + PkClient.mcVersion() + ". Try another word.");
+            return;
+        }
+        if (kind == Discover.Kind.SHADER && !FabricLoader.getInstance().isModLoaded("iris")) {
+            label("Shader packs need Iris. Install it above first, then pick a pack here.");
+        }
+        label(sr.query.isEmpty() ? "Most downloaded for Minecraft " + PkClient.mcVersion() : "Results for \u201c" + sr.query + "\u201d");
+        cursor -= 2;
+        for (Discover.Hit hit : sr.hits) {
+            int rowY = cursor;
+            int bw = 62;
+            custom(32, (ctx, x, y, w) -> {
+                PkDraw.panel(ctx, x, y, w, 32);
+                DynamicIcons.drawUrl(ctx, hit.iconUrl(), x + 6, y + 6, 20);
+                int tx = x + 32, tw = w - (tx - x) - bw - 12;
+                String by = (hit.author() != null ? "by " + hit.author() + " \u00b7 " : "") + Discover.downloads(hit.downloads()) + " downloads";
+                int titleW = Math.min(PkFont.width(tr, hit.title()), tw);
+                PkDraw.textFit(ctx, tr, hit.title(), tx, y + 5, tw, PkTheme.text());
+                PkDraw.textFit(ctx, tr, by, tx + titleW + 6, y + 5, tw - titleW - 6, PkTheme.muted());
+                Discover.Status st = Discover.status(hit.id());
+                String line = hit.description() == null ? "" : hit.description();
+                int lineColor = PkTheme.muted();
+                if (st.state == Discover.State.WORKING && st.total > 0) {
+                    line = "Downloading " + ModrinthInstaller.size(st.bytes) + " of " + ModrinthInstaller.size(st.total);
+                    PkDraw.rect(ctx, tx, y + 27, tw, 1, PkTheme.border());
+                    PkDraw.rect(ctx, tx, y + 27, (int) (tw * Math.min(1.0, st.bytes / (double) st.total)), 1, PkTheme.accent());
+                } else if (st.state == Discover.State.WORKING) {
+                    line = st.message == null ? "Checking" : st.message;
+                } else if (st.state == Discover.State.FAILED) {
+                    line = st.message; lineColor = 0xFFFF6B73;
+                } else if (st.state == Discover.State.DONE) {
+                    line = st.message; lineColor = PkTheme.accent();
+                }
+                PkDraw.textFit(ctx, tr, line, tx, y + 17, tw, lineColor);
+            });
+            cursor -= 2;
+            PkButton b = new PkButton(0, 0, 0, 0, "Install", PkButton.Style.PRIMARY, null) {
+                @Override
+                public void onPress() {
+                    Discover.Status st = Discover.status(hit.id());
+                    if (st.state == Discover.State.DONE && kind == Discover.Kind.PACK && st.file != null) {
+                        usePack(st.file);
+                    } else if (st.state == Discover.State.DONE && kind == Discover.Kind.MOD) {
+                        client.scheduleStop();
+                    } else if (st.state == Discover.State.DONE && kind == Discover.Kind.SHADER) {
+                        openShaderPicker();
+                    } else {
+                        Discover.install(kind, hit, PkClient.mcVersion());
+                    }
+                }
+            };
+            b.setX(cx + cw - bw - 6);
+            b.setWidth(bw);
+            b.setHeight(16);
+            placed.add(new Placed(b, rowY + 8));
+            discoverRefresh.add(() -> {
+                Discover.Status st = Discover.status(hit.id());
+                switch (st.state) {
+                    case WORKING -> { b.setMessage(Text.literal("\u2026")); b.active = false; b.style(PkButton.Style.SECONDARY); }
+                    case FAILED -> { b.setMessage(Text.literal("Try again")); b.active = true; b.style(PkButton.Style.SECONDARY); }
+                    case DONE -> {
+                        b.active = true;
+                        b.style(PkButton.Style.SECONDARY);
+                        b.setMessage(Text.literal(switch (kind) { case PACK -> "Use now"; case MOD -> "Restart"; case SHADER -> "Pick"; }));
+                        b.setTooltip(Tooltip.of(Text.literal(switch (kind) {
+                            case PACK -> "Turn this pack on now";
+                            case MOD -> "Quit the game so the mod loads next time";
+                            case SHADER -> "Open Iris shader packs";
+                        })));
+                    }
+                    default -> { b.setMessage(Text.literal("Install")); b.active = true; b.style(PkButton.Style.PRIMARY); }
+                }
+            });
+        }
+        label("From modrinth.com. Files are matched to your version and checked before they are kept.");
+    }
+
+    /** Turns a pack from the resourcepacks folder on, on top of the others, and reloads. */
+    private void usePack(String file) {
+        var manager = client.getResourcePackManager();
+        manager.scanPacks();
+        String id = "file/" + file;
+        if (manager.getProfile(id) == null) return;
+        List<String> enabled = new ArrayList<>(manager.getEnabledIds());
+        if (!enabled.contains(id)) {
+            enabled.add(id);
+            manager.setEnabledProfiles(enabled);
+            client.options.refreshResourcePacks(manager);
+        }
+    }
+
+    private void openShaderPicker() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object inst = api.getMethod("getInstance").invoke(null);
+            Object screen = api.getMethod("openMainIrisScreenObj", Object.class).invoke(inst, this);
+            if (screen instanceof Screen s) client.setScreen(s);
+        } catch (Throwable t) {
+            Util.getOperatingSystem().open(FabricLoader.getInstance().getGameDir().resolve("shaderpacks").toFile());
+        }
+    }
+
     private void buildPacks() {
         heading("Resource Packs", Page.PACKS.about);
-        label("Packs apply right away, no restart needed. Browsing and one-click installs from Modrinth arrive with Discover in the next update.");
+        label("Packs apply right away, no restart needed.");
         buttonsRow(
                 new PkButton(0, 0, 0, 0, "Choose packs", PkButton.Style.PRIMARY, () -> client.setScreen(new PackScreen(
                         client.getResourcePackManager(),
@@ -515,6 +673,7 @@ public class PkMenuScreen extends Screen {
                         client.getResourcePackDir(), Text.translatable("resourcePack.title")))).icon(Icons.PACKS),
                 new PkButton(0, 0, 0, 0, "Open packs folder", PkButton.Style.SECONDARY,
                         () -> Util.getOperatingSystem().open(client.getResourcePackDir())));
+        discover(Discover.Kind.PACK);
     }
 
     private void buildSkins() {
@@ -726,12 +885,17 @@ public class PkMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        boolean typing = search != null && search.isFocused();
+        boolean typing = (search != null && search.isFocused()) || (discoverField != null && discoverField.isFocused());
         if (!typing && PkClient.menuKey != null && PkClient.menuKey.matchesKey(keyCode, scanCode)) {
             close();
             return true;
         }
-        if (typing && keyCode == GLFW.GLFW_KEY_ESCAPE && !query.isEmpty()) {
+        if (discoverField != null && discoverField.isFocused() && keyCode == GLFW.GLFW_KEY_ENTER && discoverKind != null) {
+            discoverTypedAt = 0;
+            if (discoverPending == null) discoverPending = discoverField.getText();
+            return true;
+        }
+        if (search != null && search.isFocused() && keyCode == GLFW.GLFW_KEY_ESCAPE && !query.isEmpty()) {
             search.setText("");
             return true;
         }
@@ -747,6 +911,7 @@ public class PkMenuScreen extends Screen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         boolean r = super.mouseClicked(mouseX, mouseY, button);
         searchFocused = search != null && search.isFocused();
+        discoverFocused = discoverField != null && discoverField.isFocused();
         return r;
     }
 
@@ -757,6 +922,16 @@ public class PkMenuScreen extends Screen {
 
     @Override
     public void tick() {
+        // Discover: search a moment after typing stops; refresh buttons as installs move along
+        if (discoverPending != null && System.currentTimeMillis() - discoverTypedAt > 350 && discoverKind != null) {
+            String q = discoverPending;
+            discoverPending = null;
+            Discover.search(discoverKind).run(q, PkClient.mcVersion(), () -> client.execute(() -> { if (client.currentScreen == this) clearAndInit(); }));
+            clearAndInit();
+        }
+        for (Runnable r : discoverRefresh) r.run();
+        String snap = discoverSnapshot();
+        if (!snap.equals(discoverSnapshot)) { discoverSnapshot = snap; clearAndInit(); }
         // keep install progress moving on screen and pick up the result when a background install ends
         if ((irisInstall != null && irisInstall.isRunning()) || (voiceInstall != null && voiceInstall.isRunning())) {
             wasRunning = true;
@@ -767,6 +942,15 @@ public class PkMenuScreen extends Screen {
     }
 
     private boolean wasRunning;
+
+    // Discover (Modrinth) state
+    private TextFieldWidget discoverField;
+    private boolean discoverFocused;
+    private String discoverPending;
+    private long discoverTypedAt;
+    private Discover.Kind discoverKind;
+    private final List<Runnable> discoverRefresh = new ArrayList<>();
+    private String discoverSnapshot = "";
 
     // ---------------------------------------------------------------- render
 

@@ -42,6 +42,8 @@ public class PkButton extends PressableWidget {
 
     public PkButton style(Style s) { this.style = s; return this; }
 
+    public boolean hasIcon() { return icon >= 0; }
+
     @Override
     public void onPress() {
         if (action != null) action.run();

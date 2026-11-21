@@ -84,4 +84,18 @@ class CoreTest {
         assertNull(BridgeMessages.coins(BridgeMessages.parse("{\"type\":\"coins\",\"balance\":-5}")));
         assertNull(BridgeMessages.coins(BridgeMessages.parse("{\"type\":\"coins\",\"balance\":\"lots\"}")));
     }
+
+    @Test
+    void discoverFacetsAndNames() {
+        assertEquals("[[\"project_type:mod\"],[\"versions:1.21.4\"],[\"categories:fabric\"]]",
+                gg.pk.client.install.DiscoverAccess.facets(gg.pk.client.install.Discover.Kind.MOD, "1.21.4"));
+        assertEquals("[[\"project_type:resourcepack\"],[\"versions:1.21.4\",\"versions:1.21\"]]",
+                gg.pk.client.install.DiscoverAccess.facets(gg.pk.client.install.Discover.Kind.PACK, "1.21.4"));
+        assertTrue(gg.pk.client.install.DiscoverAccess.safeName("Faithful.zip", "resourcepacks"));
+        assertFalse(gg.pk.client.install.DiscoverAccess.safeName("../evil.zip", "resourcepacks"));
+        assertFalse(gg.pk.client.install.DiscoverAccess.safeName("mod.jar", "resourcepacks"));
+        assertTrue(gg.pk.client.install.DiscoverAccess.safeName("sodium.jar", "mods"));
+        assertEquals(1, gg.pk.client.install.DiscoverAccess.parse("{\"hits\":[{\"project_id\":\"a\",\"title\":\"A\",\"downloads\":5},{\"title\":\"no id\"}]}").size());
+        assertEquals("1.5M", gg.pk.client.install.Discover.downloads(1_500_000));
+    }
 }
