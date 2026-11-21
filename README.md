@@ -60,7 +60,13 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Colour filters and saturation / contrast / brightness | Done (v0.1) |
 | Real FPS monitor (FPS, 1% and 0.1% low, frame-time graph) | Done (v0.1) |
 | One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
-| Home screen in the PK Launcher style: Ready to Play hero with your player, Continue, Quick Join with live player counts, News, Your game, coins | Done |
+| Home screen: animated pixel theme, big PK logo, Continue, Quick Join with live player counts, your player, account and coins | Done |
+| PK Menu mod grid (Lunar/Feather style): categories, search, Options and Enabled/Disabled on every card | Done |
+| Menu themes: PK Red, End Void, Nether Ember, Night Sky, Sakura Evening, Minecraft World (animated pixel art) | Done |
+| HUD: FPS, CPS, coordinates and facing, ping, speed, clock, potion effects with time left, armor durability, keystrokes | Done |
+| Zoom (hold C, scroll to adjust), Fullbright, Toggle sprint and sneak | Done |
+| Skin changer: upload to your Minecraft account, skin library, Classic/Slim, back to default | Done (needs a Microsoft sign-in) |
+| Replay: one-click install of the official ReplayMod | Done |
 | Discover: search Modrinth and install mods, resource packs and shaders in one click (version matched, SHA-512 checked, Use now for packs) | Done |
 | PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
 | Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
@@ -122,3 +128,5 @@ features that need it say so.
 PK screens use [Inter](https://rsms.me/inter/) by Rasmus Andersson and PK Blockletter from the PK Launcher site, both under the SIL Open Font License 1.1 (see `licenses/`).
 
 ![Discover](docs/screenshots/discover.png)
+![Mods](docs/screenshots/mods-menu.png)
+![HUD](docs/screenshots/hud.png)

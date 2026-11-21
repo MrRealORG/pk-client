@@ -30,15 +30,37 @@ public final class PkConfig {
     /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
     /** Moving, blurred Minecraft world behind the lobby and PK Menu (off = solid graphite). */
     public boolean worldBackground = true;
+    /** Animated pixel theme behind PK menus (see ThemeBackground.Theme ids). */
+    public String menuTheme = "pk-red";
     /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
     public String customAccent = "";
     /** Custom background as #RRGGBB, or empty for graphite / the launcher theme. */
     public String customBackground = "";
     // Colour filter (world only, HUD stays untouched)
     public String colorFilter = "none";
+    /** The filter to bring back when the Colour Filter card is turned on again. */
+    public String lastColorFilter = "none";
     public int filterSaturation = 100; // 0..200 %
     public int filterContrast = 100;   // 50..150 %
     public int filterBrightness = 100; // 50..150 %
+
+    // HUD: which live items are on screen
+    public boolean hudFps = true;
+    public boolean hudCps = false;
+    public boolean hudCoords = true;
+    public boolean hudPing = true;
+    public boolean hudClock = false;
+    public boolean hudArmor = true;
+    public boolean hudPotions = true;
+    public boolean hudKeystrokes = false;
+    public boolean hudSpeed = false;
+    public boolean hudBackground = true;
+    // Mods
+    public boolean zoom = true;
+    public boolean zoomScroll = true;
+    public boolean fullbright = false;
+    /** HUD size in percent of the GUI scale. */
+    public int hudScale = 100;
 
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
@@ -71,7 +93,10 @@ public final class PkConfig {
         lobbyWidgets = new java.util.ArrayList<>(lobbyWidgets.stream().filter(java.util.Objects::nonNull)
                 .filter(LOBBY_WIDGET_IDS::contains).distinct().toList());
         if (colorFilter == null || !ColorFilter.isKnown(colorFilter)) colorFilter = "none";
+        if (lastColorFilter == null || !ColorFilter.isKnown(lastColorFilter)) lastColorFilter = "none";
         filterSaturation = clamp(filterSaturation, 0, 200);
+        hudScale = clamp(hudScale, 50, 150);
+        if (menuTheme == null || menuTheme.isBlank()) menuTheme = "pk-red";
         filterContrast = clamp(filterContrast, 50, 150);
         filterBrightness = clamp(filterBrightness, 50, 150);
         if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";

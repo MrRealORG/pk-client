@@ -30,3 +30,13 @@ Next:
 Known limits:
 - Hero skin is a 2D front view (3D idle model planned).
 - No Fabric pre-launch window exists, so the PK look starts with Mojang's first loading frame.
+
+
+## 2026-11-22 night (interactive)
+- Home redone Lunar/Feather style on animated pixel themes (theme/ThemeBackground), big PK Blockletter logo, LAUNCH-style Continue.
+- PK Menu mod grid (screen/PkModsScreen) on Right Shift; install cards for ReplayMod, Simple Voice Chat, Iris, Sodium.
+- HUD (hud/PkHud), CPS via MouseMixin, Zoom (mods/Zoom + GameRendererFovMixin), Fullbright (LightmapMixin), potions replace vanilla icons (InGameHudMixin).
+- Skin changer (skins/SkinChanger) with library and try-on; Discover (install/Discover) for mods/packs/shaders.
+- Fonts: Inter per GUI scale, PK Blockletter bitmap. Theme palette matches PK Launcher.
+- Repo made public on the user's request.
+Next: HUD editor (drag and drop), more themes + Theme Store, crosshair editor, freelook, waypoints, pause menu redesign, Ultra FPS Boost.

@@ -5,9 +5,11 @@ import gg.pk.client.bridge.PkBridge;
 import gg.pk.client.config.ColorFilter;
 import gg.pk.client.config.PkConfig;
 import gg.pk.client.install.Discover;
+import gg.pk.client.skins.SkinChanger;
 import gg.pk.client.install.ModrinthInstaller;
 import gg.pk.client.ui.PkFont;
 import gg.pk.client.theme.PkTheme;
+import gg.pk.client.theme.ThemeBackground;
 import gg.pk.client.ui.DynamicIcons;
 import gg.pk.client.ui.Icons;
 import gg.pk.client.ui.PkButton;
@@ -307,8 +309,8 @@ public class PkMenuScreen extends Screen {
             case ACCOUNTS -> buildAccounts();
             case VISUALS -> buildVisuals();
             case PERFORMANCE -> buildPerformance();
-            case HUD -> comingLater(Page.HUD, "Drag-and-drop HUD editor with FPS, ping, coordinates, armor, potions and more.", "v0.4");
-            case PVP -> comingLater(Page.PVP, "Keystrokes, CPS, combo counter, toggle sprint and a crosshair editor.", "v0.4");
+            case HUD -> buildHud();
+            case PVP -> buildPvp();
             case VOICE -> buildVoice();
             case FRIENDS -> {
                 heading("Friends", Page.FRIENDS.about);
@@ -316,6 +318,37 @@ public class PkMenuScreen extends Screen {
             }
             case SETTINGS -> buildSettings();
         }
+    }
+
+    private void buildHud() {
+        heading("HUD", "Live info on screen while you play. Hidden with F1 and when F3 is open.");
+        section("Top left");
+        toggle("FPS", "Frames per second, from the game", () -> PkConfig.get().hudFps, v -> PkConfig.get().hudFps = v);
+        toggle("Coordinates", "X Y Z and which way you face", () -> PkConfig.get().hudCoords, v -> PkConfig.get().hudCoords = v);
+        toggle("Ping", "On servers only", () -> PkConfig.get().hudPing, v -> PkConfig.get().hudPing = v);
+        toggle("CPS", "Clicks per second, left | right", () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v);
+        toggle("Speed", "How fast you move, blocks per second", () -> PkConfig.get().hudSpeed, v -> PkConfig.get().hudSpeed = v);
+        toggle("Clock", "Your computer's time", () -> PkConfig.get().hudClock, v -> PkConfig.get().hudClock = v);
+        section("Right side");
+        toggle("Potion effects", "With time left; replaces the vanilla icons", () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v);
+        toggle("Armor and held item", "Durability left", () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v);
+        toggle("Keystrokes", "W A S D, mouse buttons and jump, bottom right", () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v);
+        section("Style");
+        toggle("Dark backgrounds", "Off = text only", () -> PkConfig.get().hudBackground, v -> PkConfig.get().hudBackground = v);
+        widget(new gg.pk.client.ui.PkSlider(0, 0, 0, 0, "HUD size", 50, 150, () -> PkConfig.get().hudScale,
+                v -> { PkConfig.get().hudScale = v; PkConfig.save(); }, v -> v + "%"), 24);
+        label("Moving items around with a drag-and-drop editor comes next.");
+    }
+
+    private void buildPvp() {
+        heading("PvP", "Tools for fights. Everything here is allowed on servers.");
+        toggle("Keystrokes", "Shows the keys you press, bottom right", () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v);
+        toggle("CPS", "Clicks per second in the HUD", () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v);
+        toggle("Toggle sprint", "Press sprint once instead of holding it", () -> client.options.getSprintToggled().getValue(),
+                v -> { client.options.getSprintToggled().setValue(v); client.options.write(); });
+        toggle("Toggle sneak", "Press sneak once instead of holding it", () -> client.options.getSneakToggled().getValue(),
+                v -> { client.options.getSneakToggled().setValue(v); client.options.write(); });
+        label("Combo counter and a crosshair editor come next.");
     }
 
     private void comingLater(Page p, String what, String version) {
@@ -676,19 +709,158 @@ public class PkMenuScreen extends Screen {
         discover(Discover.Kind.PACK);
     }
 
+    // skin changer state
+    private boolean skinSlim = false;
+    private boolean skinSlimSet;
+    private String skinStatus;
+    private boolean skinStatusBad;
+    private boolean skinBusy;
+
     private void buildSkins() {
-        heading("Skins", Page.SKINS.about);
-        custom(76, (ctx, x, y, w) -> {
-            PkDraw.panel(ctx, x, y, w, 76);
-            PkDraw.soft(ctx, x + 1, y + 1, 60, 74, PkTheme.accent());
-            SkinView.draw(ctx, x + 31, y + 72, 64);
+        heading("Skins", "Change your skin. Uploads go to your Minecraft account, so everyone sees them.");
+        if (!skinSlimSet) { skinSlim = SkinView.slim(); skinSlimSet = true; }
+        TextRenderer tr = this.textRenderer;
+        boolean online = SkinChanger.canUpload();
+        custom(84, (ctx, x, y, w) -> {
+            PkDraw.panel(ctx, x, y, w, 84);
+            gg.pk.client.ui.Round.fill(ctx, x + 1, y + 1, 70, 82, 4, PkTheme.accent());
+            SkinView.draw(ctx, x + 36, y + 78, 64);
             String n = SkinView.launcherName() != null ? SkinView.launcherName() : client.getSession().getUsername();
-            PkDraw.textFit(ctx, this.textRenderer, n, x + 70, y + 26, w - 76, PkTheme.text());
-            PkDraw.textFit(ctx, this.textRenderer, SkinView.launcherName() != null ? "Skin from PK Launcher" : "Skin from your account",
-                    x + 70, y + 38, w - 76, PkTheme.muted());
+            PkFont.drawBold(ctx, tr, n, x + 80, y + 10, PkTheme.text());
+            PkDraw.textFit(ctx, tr, SkinView.source(), x + 80, y + 22, w - 86, PkTheme.muted());
+            PkDraw.textFit(ctx, tr, (skinSlim ? "Slim arms" : "Classic arms"), x + 80, y + 34, w - 86, PkTheme.muted());
+            if (skinStatus != null) {
+                PkDraw.textFit(ctx, tr, skinStatus, x + 80, y + 64, w - 86, skinStatusBad ? 0xFFFF6B73 : PkTheme.accent());
+            } else if (!online) {
+                PkDraw.textFit(ctx, tr, "Offline account: skins can be tried on, not uploaded.", x + 80, y + 64, w - 86, PkTheme.muted());
+            }
         });
-        if (PkClient.launcherConnected()) label("Uploading a new skin, skin history and capes arrive in v0.3.");
-        else label("Open PK Launcher to change your skin. Uploading, skin history and capes arrive in v0.3.");
+        PkButton upload = new PkButton(0, 0, 0, 0, skinBusy ? "Uploading\u2026" : (online ? "Upload a skin" : "Try on a skin"),
+                PkButton.Style.PRIMARY, this::chooseSkin).icon(Icons.SKINS);
+        upload.active = !skinBusy;
+        PkButton classic = new PkButton(0, 0, 0, 0, "Classic", skinSlim ? PkButton.Style.SECONDARY : PkButton.Style.PRIMARY,
+                () -> { skinSlim = false; clearAndInit(); });
+        PkButton slim = new PkButton(0, 0, 0, 0, "Slim", skinSlim ? PkButton.Style.PRIMARY : PkButton.Style.SECONDARY,
+                () -> { skinSlim = true; clearAndInit(); });
+        classic.setTooltip(Tooltip.of(Text.literal("4 pixel arms (Steve)")));
+        slim.setTooltip(Tooltip.of(Text.literal("3 pixel arms (Alex)")));
+        buttonsRow(upload, classic, slim);
+        if (online) {
+            PkButton reset = new PkButton(0, 0, 0, 0, "Back to default skin", PkButton.Style.GHOST, () -> {
+                skinBusy = true;
+                skinStatus = "Resetting\u2026";
+                skinStatusBad = false;
+                SkinChanger.reset(err -> client.execute(() -> {
+                    skinBusy = false;
+                    skinStatus = err == null ? "Default skin is back. Rejoin a world to see it everywhere." : err;
+                    skinStatusBad = err != null;
+                    if (err == null) SkinView.clearLocalSkin();
+                    if (client.currentScreen == this) clearAndInit();
+                }));
+                clearAndInit();
+            });
+            reset.active = !skinBusy;
+            buttonsRow(reset);
+        }
+
+        java.util.List<SkinChanger.Saved> lib = SkinChanger.library();
+        section("Your skins");
+        if (lib.isEmpty()) {
+            label("Skins you upload or try on are kept here, so you can switch back in one click.");
+            return;
+        }
+        int size = 30, gap = 6;
+        int perRow = Math.max(1, (cw + gap) / (size + 14 + gap));
+        int cellW = (cw - (perRow - 1) * gap) / perRow;
+        for (int i = 0; i < lib.size(); i += perRow) {
+            int rowY = cursor;
+            for (int j = 0; j < perRow && i + j < lib.size(); j++) {
+                SkinChanger.Saved sv = lib.get(i + j);
+                int cxx = cx + j * (cellW + gap);
+                PkButton b = new PkButton(cxx, 0, cellW, 40, "", PkButton.Style.SECONDARY, () -> applySaved(sv)) {
+                    @Override
+                    protected void renderWidget(DrawContext ctx, int mx, int my, float d) {
+                        super.renderWidget(ctx, mx, my, d);
+                        SkinView.faceFromFile(ctx, sv.file(), sv.hash(), getX() + (getWidth() - 22) / 2, getY() + 5, 22);
+                        String t = sv.slim() ? "Slim" : "Classic";
+                        PkFont.draw(ctx, tr, t, getX() + (getWidth() - PkFont.width(tr, t)) / 2, getY() + 29, PkTheme.muted());
+                    }
+                };
+                b.setTooltip(Tooltip.of(Text.literal(online ? "Use this skin" : "Try on this skin")));
+                b.active = !skinBusy;
+                placed.add(new Placed(b, rowY));
+            }
+            cursor += 40 + gap;
+        }
+        buttonsRow(new PkButton(0, 0, 0, 0, "Open skins folder", PkButton.Style.GHOST,
+                () -> { try { java.nio.file.Files.createDirectories(SkinChanger.libraryDir()); } catch (Exception ignored) { }
+                        Util.getOperatingSystem().open(SkinChanger.libraryDir().toFile()); }));
+    }
+
+    private void chooseSkin() {
+        java.nio.file.Path file = SkinChanger.pickFile();
+        if (file == null) return;
+        byte[] png;
+        try {
+            png = java.nio.file.Files.readAllBytes(file);
+        } catch (Exception e) {
+            skinStatus = "Couldn't read that file.";
+            skinStatusBad = true;
+            clearAndInit();
+            return;
+        }
+        String bad = SkinChanger.check(png);
+        if (bad != null) {
+            skinStatus = bad;
+            skinStatusBad = true;
+            clearAndInit();
+            return;
+        }
+        try {
+            SkinChanger.save(png, skinSlim);
+        } catch (Exception ignored) {
+            // the library is a convenience; the upload still goes ahead
+        }
+        useSkin(png, skinSlim);
+    }
+
+    private void applySaved(SkinChanger.Saved sv) {
+        try {
+            byte[] png = java.nio.file.Files.readAllBytes(sv.file());
+            skinSlim = sv.slim();
+            useSkin(png, sv.slim());
+        } catch (Exception e) {
+            skinStatus = "That skin file is gone.";
+            skinStatusBad = true;
+            clearAndInit();
+        }
+    }
+
+    private void useSkin(byte[] png, boolean slim) {
+        String name = client.getSession().getUsername();
+        if (!SkinChanger.canUpload()) {
+            SkinView.setLocalSkin(png, slim, name, "Trying on (only you see this)");
+            skinStatus = "Trying it on. Sign in with Microsoft in PK Launcher to upload it.";
+            skinStatusBad = false;
+            clearAndInit();
+            return;
+        }
+        skinBusy = true;
+        skinStatus = "Uploading\u2026";
+        skinStatusBad = false;
+        clearAndInit();
+        SkinChanger.upload(png, slim, err -> client.execute(() -> {
+            skinBusy = false;
+            if (err == null) {
+                SkinView.setLocalSkin(png, slim, name, "New skin, uploaded to your account");
+                skinStatus = "Done. Other players see it after you rejoin.";
+                skinStatusBad = false;
+            } else {
+                skinStatus = err;
+                skinStatusBad = true;
+            }
+            if (client.currentScreen == this) clearAndInit();
+        }));
     }
 
     private void buildAccounts() {
@@ -786,14 +958,56 @@ public class PkMenuScreen extends Screen {
         low01 = FrameStats.lowFps(0.001);
     }
 
+    /** Theme picker: live previews of every animated pixel background. */
+    private void themePicker() {
+        section("Menu theme");
+        ThemeBackground.Theme[] all = ThemeBackground.Theme.values();
+        int gap = 6;
+        int perRow = cw >= 300 ? 3 : 2;
+        int tw = (cw - (perRow - 1) * gap) / perRow, th = Math.max(52, tw * 9 / 16);
+        TextRenderer tr = this.textRenderer;
+        for (int i = 0; i < all.length; i += perRow) {
+            int rowY = cursor;
+            for (int j = 0; j < perRow && i + j < all.length; j++) {
+                ThemeBackground.Theme t = all[i + j];
+                PkButton b = new PkButton(cx + j * (tw + gap), 0, tw, th + 14, "", PkButton.Style.GHOST, () -> {
+                    PkConfig.get().menuTheme = t.id;
+                    PkConfig.save();
+                    clearAndInit();
+                }) {
+                    @Override
+                    protected void renderWidget(DrawContext ctx, int mx, int my, float d) {
+                        int x = getX(), y = getY();
+                        boolean sel = ThemeBackground.current() == t;
+                        ctx.enableScissor(x, y, x + tw, y + th);
+                        if (t == ThemeBackground.Theme.WORLD) {
+                            ctx.fill(x, y, x + tw, y + th, 0xFF2A3B4F);
+                            ctx.fill(x, y + th * 2 / 3, x + tw, y + th, 0xFF3F6B2C);
+                            ctx.fill(x, y + th * 2 / 3, x + tw, y + th * 2 / 3 + 2, 0xFF5D9B3A);
+                        } else {
+                            ThemeBackground.render(ctx, t, x, y, tw, th, ThemeBackground.time());
+                        }
+                        ctx.disableScissor();
+                        gg.pk.client.ui.Round.outline(ctx, x, y, tw, th, 3, sel ? PkTheme.accent() : (isHovered() ? 0xFF6B6F78 : PkTheme.border()));
+                        if (sel) gg.pk.client.ui.Round.outline(ctx, x + 1, y + 1, tw - 2, th - 2, 2, PkTheme.accent());
+                        PkDraw.textFit(ctx, tr, t.title, x + 1, y + th + 3, tw - 2, sel ? PkTheme.text() : PkTheme.muted());
+                    }
+                };
+                b.setTooltip(Tooltip.of(Text.literal(t.about)));
+                placed.add(new Placed(b, rowY));
+            }
+            cursor += th + 14 + gap;
+        }
+    }
+
     private void buildSettings() {
         heading("Settings", Page.SETTINGS.about);
+        themePicker();
         section("Screens");
         toggle("Classic Mojang loading screen", "Use Mojang's red loading screen", () -> PkConfig.get().classicLoadingScreen, v -> PkConfig.get().classicLoadingScreen = v);
         toggle("Classic title screen", "Use the vanilla title screen instead of the PK lobby", () -> PkConfig.get().classicTitleScreen, v -> PkConfig.get().classicTitleScreen = v);
         section("Look and feel");
         toggle("Reduce motion", "Turn off animations", () -> PkConfig.get().reduceMotion, v -> PkConfig.get().reduceMotion = v);
-        toggle("Moving world background", "A slow, blurred Minecraft world behind the lobby", () -> PkConfig.get().worldBackground, v -> PkConfig.get().worldBackground = v);
         toggle("UI sounds", "Quiet clicks in PK screens", () -> PkConfig.get().uiSounds, v -> PkConfig.get().uiSounds = v);
         toggle("Sync theme with PK Launcher", PkClient.launcherConnected() ? "Using your launcher theme" : "Open PK Launcher to sync",
                 () -> PkConfig.get().syncThemeWithLauncher, v -> PkConfig.get().syncThemeWithLauncher = v);
@@ -957,11 +1171,11 @@ public class PkMenuScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         float p = Ease.progress(openedAt, 200);
-        if (client.world == null && PkConfig.get().worldBackground) {
+        if (client.world == null && ThemeBackground.current() == ThemeBackground.Theme.WORLD) {
             this.renderPanoramaBackground(ctx, delta);
             this.applyBlur();
             ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(PkTheme.background(), 0.55f));
-        } else if (client.world == null) ctx.fill(0, 0, this.width, this.height, PkTheme.background());
+        } else if (client.world == null) ThemeBackground.render(ctx, ThemeBackground.current(), 0, 0, this.width, this.height, ThemeBackground.time());
         else ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF000000, 0.55f * p));
         ctx.getMatrices().push();
         ctx.getMatrices().translate(0f, (1f - p) * 8f, 0f);

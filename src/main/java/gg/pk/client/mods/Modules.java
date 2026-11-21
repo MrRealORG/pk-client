@@ -1,0 +1,93 @@
+package gg.pk.client.mods;
+
+import gg.pk.client.PkClient;
+import gg.pk.client.config.PkConfig;
+import gg.pk.client.install.ModrinthInstaller;
+import gg.pk.client.screen.PkMenuScreen;
+import gg.pk.client.ui.Icons;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+
+/** Everything on the PK Menu mod grid. Toggles change real settings; installs fetch the official mod from Modrinth. */
+public final class Modules {
+    public enum Category { ALL("All"), HUD("HUD"), PVP("PvP"), VISUAL("Visual"), UTILITY("Utility"), INSTALL("Get");
+        public final String title;
+        Category(String t) { this.title = t; }
+    }
+
+    /** A toggle module, or an installable one (slug != null). */
+    public record Module(String id, String name, String about, Category category, int icon,
+                         BooleanSupplier get, Consumer<Boolean> set, PkMenuScreen.Page options,
+                         String slug, String modId, boolean isNew) {
+        public boolean installable() { return slug != null; }
+        public boolean installed() { return modId != null && FabricLoader.getInstance().isModLoaded(modId); }
+    }
+
+    private static final java.util.Map<String, ModrinthInstaller> INSTALLS = new java.util.HashMap<>();
+    private static List<Module> all;
+
+    private Modules() {}
+
+    public static ModrinthInstaller installer(Module m) {
+        return INSTALLS.computeIfAbsent(m.id(), k -> {
+            ModrinthInstaller i = new ModrinthInstaller(PkClient.version(), PkClient.mcVersion());
+            if (m.id().equals("shaders")) i.add("sodium", "sodium", "Sodium", "needed for Iris");
+            i.add(m.slug(), m.modId(), m.name(), m.about());
+            return i;
+        });
+    }
+
+    private static Module t(String id, String name, String about, Category c, int icon, BooleanSupplier g, Consumer<Boolean> s, PkMenuScreen.Page opt) {
+        return new Module(id, name, about, c, icon, g, v -> { s.accept(v); PkConfig.save(); }, opt, null, null, false);
+    }
+
+    private static Module tn(String id, String name, String about, Category c, int icon, BooleanSupplier g, Consumer<Boolean> s, PkMenuScreen.Page opt) {
+        return new Module(id, name, about, c, icon, g, v -> { s.accept(v); PkConfig.save(); }, opt, null, null, true);
+    }
+
+    private static Module get(String id, String name, String about, int icon, String slug, String modId, PkMenuScreen.Page opt) {
+        return new Module(id, name, about, Category.INSTALL, icon, () -> false, v -> {}, opt, slug, modId, false);
+    }
+
+    public static List<Module> all() {
+        if (all != null) return all;
+        PkConfig c = PkConfig.get();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        List<Module> l = new ArrayList<>();
+        l.add(t("fps", "FPS", "Frames per second", Category.HUD, Icons.FPS, () -> PkConfig.get().hudFps, v -> PkConfig.get().hudFps = v, PkMenuScreen.Page.HUD));
+        l.add(t("coords", "Coordinates", "X Y Z and facing", Category.HUD, Icons.COMPASS, () -> PkConfig.get().hudCoords, v -> PkConfig.get().hudCoords = v, PkMenuScreen.Page.HUD));
+        l.add(t("ping", "Ping", "Your ping on servers", Category.HUD, Icons.PING, () -> PkConfig.get().hudPing, v -> PkConfig.get().hudPing = v, PkMenuScreen.Page.HUD));
+        l.add(t("potions", "Potion Effects", "Effects with time left", Category.HUD, Icons.POTION, () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v, PkMenuScreen.Page.HUD));
+        l.add(t("armor", "Armor Status", "Durability left", Category.HUD, Icons.ARMOR, () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v, PkMenuScreen.Page.HUD));
+        l.add(t("clock", "Clock", "Your computer's time", Category.HUD, Icons.CLOCK, () -> PkConfig.get().hudClock, v -> PkConfig.get().hudClock = v, PkMenuScreen.Page.HUD));
+        l.add(t("speed", "Speed", "Blocks per second", Category.HUD, Icons.SPEED, () -> PkConfig.get().hudSpeed, v -> PkConfig.get().hudSpeed = v, PkMenuScreen.Page.HUD));
+        l.add(t("keystrokes", "Keystrokes", "Keys you press", Category.PVP, Icons.KEYBOARD, () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v, PkMenuScreen.Page.PVP));
+        l.add(t("cps", "CPS", "Clicks per second", Category.PVP, Icons.MOUSE, () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v, PkMenuScreen.Page.PVP));
+        l.add(t("togglesprint", "Toggle Sprint", "Tap to sprint", Category.PVP, Icons.SPRINT,
+                () -> mc.options.getSprintToggled().getValue(), v -> { mc.options.getSprintToggled().setValue(v); mc.options.write(); }, PkMenuScreen.Page.PVP));
+        l.add(t("togglesneak", "Toggle Sneak", "Tap to sneak", Category.PVP, Icons.SNEAK,
+                () -> mc.options.getSneakToggled().getValue(), v -> { mc.options.getSneakToggled().setValue(v); mc.options.write(); }, PkMenuScreen.Page.PVP));
+        l.add(tn("zoom", "Zoom", "Hold C, scroll to adjust", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().zoom, v -> PkConfig.get().zoom = v, null));
+        l.add(tn("fullbright", "Fullbright", "See in the dark", Category.VISUAL, Icons.BULB, () -> PkConfig.get().fullbright, v -> PkConfig.get().fullbright = v, null));
+        l.add(t("filter", "Colour Filter", "Tint the world, not the HUD", Category.VISUAL, Icons.VISUALS,
+                () -> !"none".equals(PkConfig.get().colorFilter), v -> {
+                    PkConfig cfg = PkConfig.get();
+                    if (v) cfg.colorFilter = cfg.lastColorFilter == null || cfg.lastColorFilter.equals("none") ? "warm" : cfg.lastColorFilter;
+                    else { cfg.lastColorFilter = cfg.colorFilter; cfg.colorFilter = "none"; }
+                    gg.pk.client.visual.ColorFilterRenderer.resetFailure();
+                }, PkMenuScreen.Page.VISUALS));
+        l.add(tn("themes", "Menu Themes", "Animated pixel backgrounds", Category.VISUAL, Icons.VISUALS,
+                () -> !"world".equals(PkConfig.get().menuTheme), v -> PkConfig.get().menuTheme = v ? "pk-red" : "world", PkMenuScreen.Page.SETTINGS));
+        l.add(get("replay", "Replay", "Record and watch games (ReplayMod)", Icons.REPLAY, "replaymod", "replaymod", null));
+        l.add(get("voice", "Voice Chat", "Proximity voice (Simple Voice Chat)", Icons.VOICE, "simple-voice-chat", "voicechat", PkMenuScreen.Page.VOICE));
+        l.add(get("shaders", "Shaders", "Iris + Sodium", Icons.SHADERS, "iris", "iris", PkMenuScreen.Page.SHADERS));
+        l.add(get("sodium", "Sodium", "Much higher FPS", Icons.PERFORMANCE, "sodium", "sodium", PkMenuScreen.Page.PERFORMANCE));
+        all = l;
+        return l;
+    }
+}

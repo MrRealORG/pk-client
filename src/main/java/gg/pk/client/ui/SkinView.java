@@ -19,6 +19,7 @@ public final class SkinView {
     private static boolean launcherSlim;
     private static boolean launcherLegacy;
     private static String launcherName;
+    private static String source;   // what the player sees under their skin
 
     private SkinView() {}
 
@@ -35,12 +36,34 @@ public final class SkinView {
             launcherSkinReady = true;
             launcherSlim = slim;
             launcherName = name;
+            source = "Skin from PK Launcher";
         } catch (Exception ignored) {
             // a bad image from the launcher just means we keep the account skin
         }
     }
 
     public static String launcherName() { return launcherSkinReady ? launcherName : null; }
+
+    /** Shows a skin chosen in PK Menu (uploaded, or tried on locally). Must run on the game thread. */
+    public static boolean setLocalSkin(byte[] png, boolean slim, String name, String sourceLabel) {
+        boolean before = launcherSkinReady;
+        launcherSkinReady = false;
+        setLauncherSkin(png, slim, name);
+        if (launcherSkinReady) { source = sourceLabel; return true; }
+        launcherSkinReady = before;
+        return false;
+    }
+
+    /** Back to the account's own skin. */
+    public static void clearLocalSkin() { launcherSkinReady = false; source = null; }
+
+    public static String source() { return launcherSkinReady ? source : "Skin from your account"; }
+
+    public static boolean slim() {
+        if (launcherSkinReady) return launcherSlim;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        return mc.getSkinProvider().getSkinTextures(mc.getGameProfile()).model() == SkinTextures.Model.SLIM;
+    }
 
     /** Draws the standing skin with its feet at (cx, bottom), height in pixels. */
     public static void draw(DrawContext ctx, int cx, int bottom, int height) {
@@ -96,6 +119,25 @@ public final class SkinView {
         }
         ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 8, 8, size, size, 8, 8, 64, texH);
         ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 40, 8, size, size, 8, 8, 64, texH);
+    }
+
+    private static final java.util.Map<String, Identifier> FILES = new java.util.HashMap<>();
+
+    /** Face of a skin file in the library (loaded once, on the game thread). */
+    public static void faceFromFile(DrawContext ctx, java.nio.file.Path file, String key, int x, int y, int size) {
+        Identifier id = FILES.computeIfAbsent(key, k -> {
+            try {
+                NativeImage img = NativeImage.read(java.nio.file.Files.readAllBytes(file));
+                Identifier nid = Identifier.of("pk-client", "dynamic/skinlib_" + k.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_"));
+                MinecraftClient.getInstance().getTextureManager().registerTexture(nid, new NativeImageBackedTexture(img));
+                return nid;
+            } catch (Exception e) {
+                return null;
+            }
+        });
+        if (id == null) { PkDraw.soft(ctx, x, y, size, size, gg.pk.client.theme.PkTheme.panelRaised()); return; }
+        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 8, 8, size, size, 8, 8, 64, 64);
+        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 40, 8, size, size, 8, 8, 64, 64);
     }
 
     private static void part(DrawContext ctx, Identifier tex, int texH, int x, int y, int w, int h, int su, int sv, int u) {

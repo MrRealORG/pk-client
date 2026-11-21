@@ -4,5 +4,6 @@ package gg.pk.client.ui;
 public final class Icons {
     private Icons() {}
     public static final int HOME = 0, MODS = 1, SHADERS = 2, PACKS = 3, SKINS = 4, ACCOUNTS = 5, VISUALS = 6,
-            PERFORMANCE = 7, HUD = 8, PVP = 9, VOICE = 10, FRIENDS = 11, SETTINGS = 12, SEARCH = 13, PLAY = 14, SERVER = 15, COIN = 16, QUIT = 17;
+            PERFORMANCE = 7, HUD = 8, PVP = 9, VOICE = 10, FRIENDS = 11, SETTINGS = 12, SEARCH = 13, PLAY = 14, SERVER = 15, COIN = 16, QUIT = 17, REPLAY = 18, SPRINT = 19, BULB = 20, KEYBOARD = 21, CLOCK = 22,
+            ARMOR = 23, POTION = 24, COMPASS = 25, FPS = 26, MOUSE = 27, SPEED = 28, PING = 29, SNEAK = 30;
 }

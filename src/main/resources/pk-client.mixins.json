@@ -6,7 +6,11 @@
   "client": [
     "GameRendererMixin",
     "MinecraftClientMixin",
-    "SplashOverlayMixin"
+    "SplashOverlayMixin",
+    "MouseMixin",
+    "InGameHudMixin",
+    "LightmapMixin",
+    "GameRendererFovMixin"
   ],
   "injectors": {
     "defaultRequire": 1

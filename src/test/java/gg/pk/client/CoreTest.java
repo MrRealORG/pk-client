@@ -98,4 +98,17 @@ class CoreTest {
         assertEquals(1, gg.pk.client.install.DiscoverAccess.parse("{\"hits\":[{\"project_id\":\"a\",\"title\":\"A\",\"downloads\":5},{\"title\":\"no id\"}]}").size());
         assertEquals("1.5M", gg.pk.client.install.Discover.downloads(1_500_000));
     }
+
+    @Test
+    void skinCheck() {
+        assertNotNull(gg.pk.client.skins.SkinChanger.check(new byte[]{1, 2, 3}));
+        byte[] png = new byte[40];
+        png[0] = (byte) 0x89; png[1] = 'P'; png[2] = 'N'; png[3] = 'G';
+        png[19] = 64; png[23] = 64;
+        assertNull(gg.pk.client.skins.SkinChanger.check(png));
+        png[23] = 32;
+        assertNull(gg.pk.client.skins.SkinChanger.check(png));
+        png[19] = (byte) 128;
+        assertNotNull(gg.pk.client.skins.SkinChanger.check(png));
+    }
 }

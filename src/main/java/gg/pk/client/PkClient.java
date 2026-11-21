@@ -44,12 +44,16 @@ public final class PkClient implements ClientModInitializer {
     public void onInitializeClient() {
         PkConfig.load(FabricLoader.getInstance().getConfigDir().resolve("pk-client.json"));
 
+        gg.pk.client.mods.Zoom.key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
 
+        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> gg.pk.client.hud.PkHud.render(ctx));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            gg.pk.client.hud.PkHud.tick(client);
             while (menuKey.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new PkMenuScreen(null));
+                if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkModsScreen(null));
             }
         });
 
@@ -57,7 +61,7 @@ public final class PkClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof GameMenuScreen menu && menu.shouldShowMenu()) {
                 Screens.getButtons(screen).add(new PkButton(4, 4, 64, 16, "PK Menu", PkButton.Style.PRIMARY,
-                        () -> client.setScreen(new PkMenuScreen(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
+                        () -> client.setScreen(new gg.pk.client.screen.PkModsScreen(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
             }
         });
 
