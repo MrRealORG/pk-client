@@ -1,0 +1,7 @@
+{
+  "keys.creamy": { "sounds": ["pk-client:keys/creamy_1", "pk-client:keys/creamy_2", "pk-client:keys/creamy_3", "pk-client:keys/creamy_4"] },
+  "keys.creamy_space": { "sounds": ["pk-client:keys/creamy_space"] },
+  "keys.clicky": { "sounds": ["pk-client:keys/clicky_1", "pk-client:keys/clicky_2", "pk-client:keys/clicky_3"] },
+  "keys.clicky_space": { "sounds": ["pk-client:keys/clicky_space"] },
+  "keys.mouse": { "sounds": ["pk-client:keys/mouse_1", "pk-client:keys/mouse_2"] }
+}

@@ -10,7 +10,8 @@
     "MouseMixin",
     "InGameHudMixin",
     "LightmapMixin",
-    "GameRendererFovMixin"
+    "GameRendererFovMixin",
+    "KeyboardMixin"
   ],
   "injectors": {
     "defaultRequire": 1

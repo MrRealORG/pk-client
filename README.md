@@ -64,6 +64,7 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | PK Menu mod grid (Lunar/Feather style): categories, search, Options and Enabled/Disabled on every card | Done |
 | Menu themes: PK Red, End Void, Nether Ember, Night Sky, Sakura Evening, Minecraft World (animated pixel art) | Done |
 | HUD: FPS, CPS, coordinates and facing, ping, speed, clock, day, biome, memory, server, potion effects with time left, armor durability, keystrokes | Done |
+| Key Sounds: creamy or clicky keyboard sounds and mouse clicks, PK's own sounds, volume slider | Done |
 | Drag-and-drop HUD editor (Right Ctrl): snap guides, resize, hide, arrow-key nudge, reset | Done |
 | Zoom (hold C, scroll to adjust), Fullbright, Toggle sprint and sneak | Done |
 | Skin changer: upload to your Minecraft account, skin library, Classic/Slim, back to default | Done (needs a Microsoft sign-in) |

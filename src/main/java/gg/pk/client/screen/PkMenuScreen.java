@@ -356,6 +356,16 @@ public class PkMenuScreen extends Screen {
                 v -> { client.options.getSprintToggled().setValue(v); client.options.write(); });
         toggle("Toggle sneak", "Press sneak once instead of holding it", () -> client.options.getSneakToggled().getValue(),
                 v -> { client.options.getSneakToggled().setValue(v); client.options.write(); });
+        section("Key sounds");
+        toggle("Key sounds", "A soft sound for every key you press", () -> PkConfig.get().keySounds, v -> PkConfig.get().keySounds = v);
+        toggle("Mouse clicks", "A click sound for mouse buttons too", () -> PkConfig.get().mouseSounds, v -> PkConfig.get().mouseSounds = v);
+        widget(new PkButton(0, 0, 0, 0, "Sound: " + gg.pk.client.mods.KeySounds.label(PkConfig.get().keySoundPack), PkButton.Style.SECONDARY, () -> {
+            PkConfig.get().keySoundPack = gg.pk.client.mods.KeySounds.next(PkConfig.get().keySoundPack);
+            PkConfig.save();
+            clearAndInit();
+        }).icon(Icons.KEYBOARD), 24);
+        widget(new gg.pk.client.ui.PkSlider(0, 0, 0, 0, "Key sound volume", 0, 100, () -> PkConfig.get().keySoundVolume,
+                v -> { PkConfig.get().keySoundVolume = v; PkConfig.save(); }, v -> v + "%"), 24);
         label("Combo counter and a crosshair editor come next.");
     }
 

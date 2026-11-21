@@ -56,6 +56,10 @@ public final class PkConfig {
     public boolean hudSpeed = false;
     public boolean hudBackground = true;
     public boolean hudDay = false;
+    public boolean keySounds = false;
+    public boolean mouseSounds = true;
+    public String keySoundPack = "creamy";
+    public int keySoundVolume = 60;
     public boolean hudBiome = false;
     public boolean hudMemory = false;
     public boolean hudServer = false;
@@ -102,6 +106,8 @@ public final class PkConfig {
         if (lastColorFilter == null || !ColorFilter.isKnown(lastColorFilter)) lastColorFilter = "none";
         filterSaturation = clamp(filterSaturation, 0, 200);
         hudScale = clamp(hudScale, 50, 150);
+        keySoundVolume = clamp(keySoundVolume, 0, 100);
+        if (!"clicky".equals(keySoundPack)) keySoundPack = "creamy";
         java.util.Map<String, float[]> layout = new java.util.HashMap<>();
         if (hudLayout != null) {
             for (var e : hudLayout.entrySet()) {

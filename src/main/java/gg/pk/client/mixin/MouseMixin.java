@@ -15,6 +15,7 @@ public class MouseMixin {
     private void pk$countClick(long window, int button, int action, int mods, CallbackInfo ci) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (action == 1 && mc.currentScreen == null && window == mc.getWindow().getHandle()) Cps.click(button);
+        if (window == mc.getWindow().getHandle()) gg.pk.client.mods.KeySounds.onMouse(action);
     }
 
     @Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
