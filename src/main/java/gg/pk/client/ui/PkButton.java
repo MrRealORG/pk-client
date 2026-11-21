@@ -114,7 +114,7 @@ public class PkButton extends PressableWidget {
                 PkDraw.textFit(ctx, tr, label, tx, y + (h - 8) / 2, x + w - tx - 4, textColor);
             }
         } else {
-            int lw = Math.min(tr.getWidth(label), w - 8 - (hasIcon ? iconSize + 4 : 0));
+            int lw = Math.min(PkFont.width(tr, label), w - 8 - (hasIcon ? iconSize + 4 : 0));
             int total = lw + (hasIcon ? iconSize + 4 : 0);
             int tx = x + (w - total) / 2;
             if (hasIcon) {

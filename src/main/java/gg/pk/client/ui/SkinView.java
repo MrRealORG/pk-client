@@ -85,6 +85,19 @@ public final class SkinView {
         part(ctx, tex, texH, left + 4 * u, top + lift, 8, 8, 40, 8, u);
     }
 
+    /** Player face (head plus hat layer), size x size, for account chips. */
+    public static void face(DrawContext ctx, int x, int y, int size) {
+        Identifier tex;
+        int texH = 64;
+        if (launcherSkinReady) { tex = LAUNCHER_SKIN; if (launcherLegacy) texH = 32; }
+        else {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            tex = mc.getSkinProvider().getSkinTextures(mc.getGameProfile()).texture();
+        }
+        ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 8, 8, size, size, 8, 8, 64, texH);
+        ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 40, 8, size, size, 8, 8, 64, texH);
+    }
+
     private static void part(DrawContext ctx, Identifier tex, int texH, int x, int y, int w, int h, int su, int sv, int u) {
         ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, su, sv, w * u, h * u, w, h, 64, texH);
     }

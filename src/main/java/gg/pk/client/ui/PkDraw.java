@@ -34,44 +34,46 @@ public final class PkDraw {
 
     public static void panel(DrawContext ctx, int x, int y, int w, int h, int fill) {
         if (w < 3 || h < 3) { rect(ctx, x, y, w, h, fill); return; }
-        int border = PkTheme.border();
-        // rounded-ish: 1px trimmed corners
-        ctx.fill(x + 1, y, x + w - 1, y + 1, border);
-        ctx.fill(x + 1, y + h - 1, x + w - 1, y + h, border);
-        ctx.fill(x, y + 1, x + 1, y + h - 1, border);
-        ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
-        ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
+        float r = Math.min(4f, Math.min(w, h) / 2f);
+        Round.fill(ctx, x, y, w, h, r, fill);
+        Round.outline(ctx, x, y, w, h, r, PkTheme.border());
     }
 
-    /** Solid fill with trimmed corners and no border (buttons, chips, stages). */
+    /** Solid rounded fill with no border (buttons, chips, stages). */
     public static void soft(DrawContext ctx, int x, int y, int w, int h, int fill) {
         if (w < 3 || h < 3) { rect(ctx, x, y, w, h, fill); return; }
-        ctx.fill(x + 1, y, x + w - 1, y + h, fill);
-        ctx.fill(x, y + 1, x + 1, y + h - 1, fill);
-        ctx.fill(x + w - 1, y + 1, x + w, y + h - 1, fill);
+        Round.fill(ctx, x, y, w, h, Math.min(3.5f, Math.min(w, h) / 2f), fill);
     }
 
+    /** All PK text uses the smooth UI font (Inter). */
     public static void text(DrawContext ctx, TextRenderer tr, String s, int x, int y, int color) {
-        ctx.drawText(tr, s, x, y, color, false);
+        PkFont.draw(ctx, tr, s, x, y, color);
     }
 
     public static void textCentered(DrawContext ctx, TextRenderer tr, String s, int cx, int y, int color) {
-        ctx.drawText(tr, s, cx - tr.getWidth(s) / 2, y, color, false);
+        PkFont.draw(ctx, tr, s, cx - PkFont.width(tr, s) / 2, y, color);
     }
+
+    public static int width(TextRenderer tr, String s) { return PkFont.width(tr, s); }
 
     /** Draws text cut to maxWidth with an ellipsis so it never overflows its box. */
     public static void textFit(DrawContext ctx, TextRenderer tr, String s, int x, int y, int maxWidth, int color) {
-        ctx.drawText(tr, ellipsize(tr, s, maxWidth), x, y, color, false);
+        PkFont.draw(ctx, tr, ellipsize(tr, s, maxWidth), x, y, color);
     }
 
     public static String ellipsize(TextRenderer tr, String s, int maxWidth) {
         if (s == null) return "";
         if (maxWidth <= 0) return "";
-        if (tr.getWidth(s) <= maxWidth) return s;
+        if (PkFont.width(tr, s) <= maxWidth) return s;
         String dots = "\u2026";
-        int dw = tr.getWidth(dots);
+        int dw = PkFont.width(tr, dots);
         if (dw > maxWidth) return "";
-        return tr.trimToWidth(s, maxWidth - dw) + dots;
+        int lo = 0, hi = s.length();
+        while (lo < hi) {                       // longest prefix that fits
+            int mid = (lo + hi + 1) / 2;
+            if (PkFont.width(tr, s.substring(0, mid)) + dw <= maxWidth) lo = mid; else hi = mid - 1;
+        }
+        return s.substring(0, lo).stripTrailing() + dots;
     }
 
     /** Skeleton placeholder: a calm pulsing solid block (alpha pulse, not a gradient). */
@@ -84,7 +86,7 @@ public final class PkDraw {
 
     /** PK Coins chip, right-aligned at xRight. Shows the real balance, or just "PK Coins" when unknown. Returns its width. */
     public static int coinChip(DrawContext ctx, TextRenderer tr, int xRight, int y, String text, boolean known) {
-        int w = 9 + 4 + tr.getWidth(text) + 10;
+        int w = 9 + 4 + PkFont.width(tr, text) + 10;
         int x = xRight - w;
         soft(ctx, x, y, w, 13, gg.pk.client.theme.PkTheme.panelRaised());
         icon(ctx, gg.pk.client.ui.Icons.COIN, x + 4, y + 2, 9, known ? 0xFFF5B700 : gg.pk.client.theme.PkTheme.muted());

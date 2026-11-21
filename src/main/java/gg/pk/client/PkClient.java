@@ -104,6 +104,15 @@ public final class PkClient implements ClientModInitializer {
         }, version(), mcVersion());
         bridge.start();
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> bridge.close());
+        // Fabric turns PK Look on the first time it sees it, but only in memory. Save it to options.txt right away,
+        // so a first session that closes without touching options does not lose the PK look on the next start.
+        ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
+            String id = "pk-client:pk-look";
+            if (c.getResourcePackManager().getEnabledIds().contains(id) && !c.options.resourcePacks.contains(id)) {
+                c.options.resourcePacks.add(id);
+                c.options.write();
+            }
+        });
         LOG.info("PK Client {} ready", version());
     }
 

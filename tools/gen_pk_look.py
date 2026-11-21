@@ -33,13 +33,25 @@ def save(img, name, scaling, folder=W):
     if scaling: json.dump({"gui": {"scaling": scaling}}, open(f"{folder}/{name}.png.mcmeta", "w"))
 
 ns = lambda w, h, b: {"type": "nine_slice", "width": w, "height": h, "border": b}
-# buttons
-save(box(200, 20, RAISED, BORDER), "button", ns(200, 20, 3))
-save(box(200, 20, hexc('383B42'), ACCENT), "button_highlighted", ns(200, 20, 3))
-save(box(200, 20, PANEL, hexc('2C2F34')), "button_disabled", ns(200, 20, 1))
+# buttons: rounded, see-through dark glass like the PK main menu; hover brightens with a thin white edge
+def glass(w, h, fill, edge=None):
+    im = Image.new("RGBA", (w, h), fill); px = im.load()
+    if edge:
+        for x in range(w): px[x,0] = edge; px[x,h-1] = edge
+        for y in range(h): px[0,y] = edge; px[w-1,y] = edge
+    # 2px rounded corners
+    for (cx, cy, dx, dy) in [(0,0,1,1),(w-1,0,-1,1),(0,h-1,1,-1),(w-1,h-1,-1,-1)]:
+        px[cx,cy] = CLEAR
+        px[cx+dx,cy] = edge or fill if edge else fill
+        px[cx,cy+dy] = edge or fill if edge else fill
+        if edge: px[cx+dx,cy+dy] = edge
+    return im
+save(glass(200, 20, (14,15,18,120), (255,255,255,40)), "button", ns(200, 20, 3))
+save(glass(200, 20, (60,62,68,170), (255,255,255,120)), "button_highlighted", ns(200, 20, 3))
+save(glass(200, 20, (14,15,18,70), (255,255,255,18)), "button_disabled", ns(200, 20, 3))
 # sliders
-save(box(200, 20, DARK, BORDER), "slider", ns(200, 20, 1))
-save(box(200, 20, DARK, ACCENT), "slider_highlighted", ns(200, 20, 1))
+save(glass(200, 20, (14,15,18,120), (255,255,255,40)), "slider", ns(200, 20, 3))
+save(glass(200, 20, (14,15,18,150), (255,255,255,120)), "slider_highlighted", ns(200, 20, 3))
 hb = {"left": 2, "top": 2, "right": 2, "bottom": 3}
 save(box(8, 20, hexc('E6E6E6'), hexc('B9BCC2')), "slider_handle", ns(8, 20, hb))
 save(box(8, 20, ACCENT, ACCENT_HI), "slider_handle_highlighted", ns(8, 20, hb))

@@ -45,6 +45,8 @@ im, d = new(); d.polygon([(4,2),(13,8),(4,14)], fill=W); icons.append(im)
 im, d = new(); d.rectangle([2,2,13,6], fill=W); d.rectangle([2,9,13,13], fill=W); d.rectangle([4,4,5,4], fill=(0,0,0,0)); d.rectangle([4,11,5,11], fill=(0,0,0,0)); icons.append(im)
 # 16 coin
 im, d = new(); d.ellipse([1,1,14,14], fill=W); d.ellipse([3,3,12,12], fill=(0,0,0,0)); d.rectangle([6,5,7,10], fill=W); d.rectangle([8,5,9,5], fill=W); d.rectangle([10,6,10,7], fill=W); d.rectangle([8,8,9,8], fill=W); icons.append(im)
+# 17 power (quit)
+im, d = new(); d.arc([2,3,13,14], 300, 240, fill=W, width=2); d.rectangle([7,1,8,7], fill=W); icons.append(im)
 sheet = Image.new("RGBA", (16*32, 16), (0,0,0,0))
 for i, ic in enumerate(icons): sheet.paste(ic, (i*16, 0), ic)
 sheet.save("src/main/resources/assets/pk-client/textures/gui/icons.png")

@@ -139,7 +139,7 @@ public class PkMenuScreen extends Screen {
         wy = (this.height - wh) / 2;
         headerH = 22;
         iconRail = ww < 380;
-        railW = iconRail ? 24 : Math.min(124, Math.max(this.textRenderer.getWidth("Resource Packs") + 34, ww / 5));
+        railW = iconRail ? 24 : Math.min(124, Math.max(gg.pk.client.ui.PkFont.width(this.textRenderer, "Resource Packs") + 34, ww / 5));
         int pages = Page.values().length;
         int railAvail = wh - headerH - 6;
         rowH = Math.max(14, Math.min(18, railAvail / pages));
@@ -203,7 +203,7 @@ public class PkMenuScreen extends Screen {
     }
 
     private int searchWidth() {
-        int chip = 9 + 4 + this.textRenderer.getWidth(PkClient.coinsText()) + 10;
+        int chip = 9 + 4 + gg.pk.client.ui.PkFont.width(this.textRenderer, PkClient.coinsText()) + 10;
         return Math.max(60, cw - 20 - chip - 6);
     }
 
@@ -223,7 +223,7 @@ public class PkMenuScreen extends Screen {
         rows.add(new Row(cursor, 12, (ctx, x, y, w) -> PkDraw.textFit(ctx, tr, title, x, y + 2, w, PkTheme.text())));
         cursor += 13;
         if (sub != null) {
-            List<net.minecraft.text.OrderedText> lines = tr.wrapLines(Text.literal(sub), Math.max(40, cw - 4));
+            List<net.minecraft.text.OrderedText> lines = tr.wrapLines(gg.pk.client.ui.PkFont.ui(sub), Math.max(40, cw - 4));
             int h = lines.size() * 10;
             rows.add(new Row(cursor, h, (ctx, x, y, w) -> {
                 for (int i = 0; i < lines.size(); i++) ctx.drawText(tr, lines.get(i), x, y + i * 10, PkTheme.muted(), false);
@@ -237,7 +237,7 @@ public class PkMenuScreen extends Screen {
 
     private void label(String text, int color) {
         TextRenderer tr = this.textRenderer;
-        List<net.minecraft.text.OrderedText> lines = tr.wrapLines(Text.literal(text), Math.max(40, cw - 4));
+        List<net.minecraft.text.OrderedText> lines = tr.wrapLines(gg.pk.client.ui.PkFont.ui(text), Math.max(40, cw - 4));
         int h = lines.size() * 10;
         rows.add(new Row(cursor, h, (ctx, x, y, w) -> {
             for (int i = 0; i < lines.size(); i++) ctx.drawText(tr, lines.get(i), x, y + i * 10, color == PkTheme.MUTED ? PkTheme.muted() : color, false);
@@ -271,7 +271,7 @@ public class PkMenuScreen extends Screen {
     private void buttonsRow(PkButton... buttons) {
         int x = cx;
         for (PkButton b : buttons) {
-            int bw = Math.min(cw, this.textRenderer.getWidth(b.getMessage()) + 18);
+            int bw = Math.min(cw, gg.pk.client.ui.PkFont.width(this.textRenderer, b.getMessage().getString()) + 18);
             if (x + bw > cx + cw && x > cx) { cursor += 19; x = cx; }
             b.setX(x);
             b.setWidth(bw);
@@ -402,7 +402,7 @@ public class PkMenuScreen extends Screen {
                 PkDraw.panel(ctx, x, y, w, 26);
                 DynamicIcons.drawMod(ctx, mod, x + 5, y + 5, 16);
                 int tx = x + 26;
-                int vw = Math.min(tr.getWidth(ver), w / 3);
+                int vw = Math.min(gg.pk.client.ui.PkFont.width(tr, ver), w / 3);
                 PkDraw.textFit(ctx, tr, name, tx, y + 4, w - (tx - x) - vw - 12, PkTheme.text());
                 PkDraw.textFit(ctx, tr, ver, x + w - vw - 6, y + 4, vw, PkTheme.muted());
                 PkDraw.textFit(ctx, tr, desc == null ? "" : desc.replace('\n', ' '), tx, y + 14, w - (tx - x) - 6, PkTheme.muted());
@@ -441,7 +441,7 @@ public class PkMenuScreen extends Screen {
                 String n = Text.translatable(kb.getTranslationKey()).getString();
                 String k = kb.getBoundKeyLocalizedText().getString();
                 custom(12, (ctx, x, y, w) -> {
-                    int kw = tr.getWidth(k);
+                    int kw = gg.pk.client.ui.PkFont.width(tr, k);
                     PkDraw.textFit(ctx, tr, n, x, y + 2, w - kw - 10, PkTheme.text());
                     PkDraw.text(ctx, tr, k, x + w - kw, y + 2, PkTheme.muted());
                 });
@@ -482,7 +482,7 @@ public class PkMenuScreen extends Screen {
                     default -> { mark = "\u2022"; right = s.reason; }
                 }
                 PkDraw.text(ctx, tr, mark, x + 9, ry, color);
-                int rw = Math.min(tr.getWidth(right), w / 2);
+                int rw = Math.min(gg.pk.client.ui.PkFont.width(tr, right), w / 2);
                 PkDraw.textFit(ctx, tr, s.name, x + 20, ry, w - rw - 34, PkTheme.text());
                 PkDraw.textFit(ctx, tr, right, x + w - rw - 7, ry, rw, s.state == ModrinthInstaller.StepState.FAILED ? 0xFFFF6B73 : PkTheme.muted());
                 if (s.state == ModrinthInstaller.StepState.DOWNLOADING && s.total > 0) {
@@ -606,7 +606,7 @@ public class PkMenuScreen extends Screen {
                 ctx.fill(gx + gw - 1 - i, gy + gh - bh, gx + gw - i, gy + gh, ms > 33.4f ? 0xFFFF6B73 : PkTheme.accent());
             }
             String peak = String.format(Locale.ROOT, "worst %.1f ms", worst);
-            PkDraw.text(ctx, tr, peak, x + w - 7 - tr.getWidth(peak), y + 5, PkTheme.muted());
+            PkDraw.text(ctx, tr, peak, x + w - 7 - gg.pk.client.ui.PkFont.width(tr, peak), y + 5, PkTheme.muted());
         });
         custom(46, (ctx, x, y, w) -> {
             Runtime rt = Runtime.getRuntime();
@@ -660,7 +660,7 @@ public class PkMenuScreen extends Screen {
             PkConfig.save();
             clearAndInit();
         });
-        int dw = this.textRenderer.getWidth("Default") + 16;
+        int dw = gg.pk.client.ui.PkFont.width(this.textRenderer, "Default") + 16;
         def.setX(x);
         def.setWidth(dw);
         def.setHeight(size + 2);

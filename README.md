@@ -21,7 +21,7 @@
 
 | Loading screen | Lobby |
 |---|---|
-| ![Loading](docs/screenshots/loading.png) | ![Lobby](docs/screenshots/lobby.png) |
+| ![Loading](docs/screenshots/loading.png) | ![Lobby](docs/screenshots/main-menu.png) |
 
 | Colour filter (world only, HUD untouched) | PK Menu in game |
 |---|---|
@@ -60,6 +60,7 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Colour filters and saturation / contrast / brightness | Done (v0.1) |
 | Real FPS monitor (FPS, 1% and 0.1% low, frame-time graph) | Done (v0.1) |
 | One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
+| Minimal main menu: full-screen world, PK logo, rounded see-through buttons, smooth Inter font, account and coins in the corners | Done |
 | PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
 | Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
 | PK Coins in the lobby and PK Menu (from PK Launcher) | Done, needs the launcher side |
@@ -115,3 +116,6 @@ features that need it say so.
 - Hotwire (dearIrene) is used only through its public API, as an optional dependency.
 - Mojang Studios branding on the loading screen remains Mojang's.
 - PK Client © Team RealHackers. All rights reserved. See [`LICENSE`](LICENSE).
+
+## Fonts
+PK screens use [Inter](https://rsms.me/inter/) by Rasmus Andersson, under the SIL Open Font License 1.1 (see `licenses/inter-OFL.txt`).
