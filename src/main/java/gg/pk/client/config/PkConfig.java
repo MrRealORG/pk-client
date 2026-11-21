@@ -37,6 +37,9 @@ public final class PkConfig {
     public int filterContrast = 100;   // 50..150 %
     public int filterBrightness = 100; // 50..150 %
 
+    // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
+    public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
+
     private static transient PkConfig instance;
     private static transient Path path;
 
@@ -61,6 +64,9 @@ public final class PkConfig {
 
     /** Clamp values so a hand-edited file can never break the game. */
     public void sanitize() {
+        if (lobbyWidgets == null) lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
+        lobbyWidgets = new java.util.ArrayList<>(lobbyWidgets.stream().filter(java.util.Objects::nonNull)
+                .filter(LOBBY_WIDGET_IDS::contains).distinct().toList());
         if (colorFilter == null || !ColorFilter.isKnown(colorFilter)) colorFilter = "none";
         filterSaturation = clamp(filterSaturation, 0, 200);
         filterContrast = clamp(filterContrast, 50, 150);
@@ -88,6 +94,10 @@ public final class PkConfig {
             LOG.warn("PK Client settings could not be saved", e);
         }
     }
+
+    /** Every lobby widget id the game knows. Unknown ids in the file are dropped. */
+    public static final java.util.Set<String> LOBBY_WIDGET_IDS =
+            java.util.Set.of("quickjoin", "news", "clock", "stats", "tip", "friends");
 
     private static int clamp(int v, int lo, int hi) { return Math.max(lo, Math.min(hi, v)); }
 }
