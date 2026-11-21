@@ -1,0 +1,22 @@
+{
+    "vertex": "minecraft:post/blit",
+    "fragment": "pk-client:post/color_filter",
+    "samplers": [ { "name": "InSampler" } ],
+    "uniforms": [
+        { "name": "ProjMat",    "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "InSize",     "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
+        { "name": "OutSize",    "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
+        { "name": "M0", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "M1", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M2", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M3", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M4", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "M5", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M6", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M7", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "M8", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Saturation", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Contrast",   "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Brightness", "type": "float", "count": 1, "values": [ 1.0 ] }
+    ]
+}

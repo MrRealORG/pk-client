@@ -3,6 +3,12 @@
   "minVersion": "0.8",
   "package": "gg.pk.client.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": [],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "GameRendererMixin",
+    "MinecraftClientMixin",
+    "SplashOverlayMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }
