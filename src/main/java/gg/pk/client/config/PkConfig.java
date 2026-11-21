@@ -55,6 +55,12 @@ public final class PkConfig {
     public boolean hudKeystrokes = false;
     public boolean hudSpeed = false;
     public boolean hudBackground = true;
+    public boolean hudDay = false;
+    public boolean hudBiome = false;
+    public boolean hudMemory = false;
+    public boolean hudServer = false;
+    /** HUD editor positions: id -> {x fraction, y fraction, own scale}. Missing = default spot. */
+    public java.util.Map<String, float[]> hudLayout = new java.util.HashMap<>();
     // Mods
     public boolean zoom = true;
     public boolean zoomScroll = true;
@@ -96,6 +102,18 @@ public final class PkConfig {
         if (lastColorFilter == null || !ColorFilter.isKnown(lastColorFilter)) lastColorFilter = "none";
         filterSaturation = clamp(filterSaturation, 0, 200);
         hudScale = clamp(hudScale, 50, 150);
+        java.util.Map<String, float[]> layout = new java.util.HashMap<>();
+        if (hudLayout != null) {
+            for (var e : hudLayout.entrySet()) {
+                float[] v = e.getValue();
+                if (e.getKey() == null || v == null || v.length != 3 || gg.pk.client.hud.HudElement.byId(e.getKey()) == null) continue;
+                boolean bad = false;
+                for (float f : v) if (Float.isNaN(f) || Float.isInfinite(f)) bad = true;
+                if (bad) continue;
+                layout.put(e.getKey(), new float[]{Math.max(0, Math.min(1, v[0])), Math.max(0, Math.min(1, v[1])), Math.max(0.5f, Math.min(2f, v[2]))});
+            }
+        }
+        hudLayout = layout;
         if (menuTheme == null || menuTheme.isBlank()) menuTheme = "pk-red";
         filterContrast = clamp(filterContrast, 50, 150);
         filterBrightness = clamp(filterBrightness, 50, 150);

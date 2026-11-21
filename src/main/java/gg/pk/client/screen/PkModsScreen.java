@@ -71,6 +71,13 @@ public class PkModsScreen extends Screen {
             addDrawableChild(new Tab(tx, wy + 4, w, 20, t));
             tx += w;
         }
+        if (client != null && client.player != null) {
+            int ew = PkFont.width(tr, "Edit HUD") + 16;
+            if (tx + 4 < wx + ww - 24 - ew) {
+                addDrawableChild(new PkButton(wx + ww - 24 - ew, wy + 6, ew, 16, "Edit HUD", PkButton.Style.SECONDARY,
+                        () -> client.setScreen(new HudEditorScreen(this))));
+            }
+        }
         PkButton close = new PkButton(wx + ww - 20, wy + 6, 16, 16, "\u00d7", PkButton.Style.GHOST, this::close);
         addDrawableChild(close);
 

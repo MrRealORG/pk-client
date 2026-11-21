@@ -322,6 +322,11 @@ public class PkMenuScreen extends Screen {
 
     private void buildHud() {
         heading("HUD", "Live info on screen while you play. Hidden with F1 and when F3 is open.");
+        if (client != null && client.player != null) {
+            widget(new PkButton(0, 0, 0, 0, "Edit HUD layout", PkButton.Style.PRIMARY, () -> client.setScreen(new HudEditorScreen(this))).icon(Icons.HUD), 24);
+        } else {
+            label("Join a world to move HUD items around with the editor.");
+        }
         section("Top left");
         toggle("FPS", "Frames per second, from the game", () -> PkConfig.get().hudFps, v -> PkConfig.get().hudFps = v);
         toggle("Coordinates", "X Y Z and which way you face", () -> PkConfig.get().hudCoords, v -> PkConfig.get().hudCoords = v);
@@ -329,6 +334,10 @@ public class PkMenuScreen extends Screen {
         toggle("CPS", "Clicks per second, left | right", () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v);
         toggle("Speed", "How fast you move, blocks per second", () -> PkConfig.get().hudSpeed, v -> PkConfig.get().hudSpeed = v);
         toggle("Clock", "Your computer's time", () -> PkConfig.get().hudClock, v -> PkConfig.get().hudClock = v);
+        toggle("Day counter", "Which Minecraft day it is", () -> PkConfig.get().hudDay, v -> PkConfig.get().hudDay = v);
+        toggle("Biome", "The biome you're standing in", () -> PkConfig.get().hudBiome, v -> PkConfig.get().hudBiome = v);
+        toggle("Memory", "How much memory the game uses", () -> PkConfig.get().hudMemory, v -> PkConfig.get().hudMemory = v);
+        toggle("Server address", "On servers only", () -> PkConfig.get().hudServer, v -> PkConfig.get().hudServer = v);
         section("Right side");
         toggle("Potion effects", "With time left; replaces the vanilla icons", () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v);
         toggle("Armor and held item", "Durability left", () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v);
@@ -337,7 +346,6 @@ public class PkMenuScreen extends Screen {
         toggle("Dark backgrounds", "Off = text only", () -> PkConfig.get().hudBackground, v -> PkConfig.get().hudBackground = v);
         widget(new gg.pk.client.ui.PkSlider(0, 0, 0, 0, "HUD size", 50, 150, () -> PkConfig.get().hudScale,
                 v -> { PkConfig.get().hudScale = v; PkConfig.save(); }, v -> v + "%"), 24);
-        label("Moving items around with a drag-and-drop editor comes next.");
     }
 
     private void buildPvp() {

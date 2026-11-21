@@ -65,6 +65,10 @@ public final class Modules {
         l.add(t("potions", "Potion Effects", "Effects with time left", Category.HUD, Icons.POTION, () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v, PkMenuScreen.Page.HUD));
         l.add(t("armor", "Armor Status", "Durability left", Category.HUD, Icons.ARMOR, () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v, PkMenuScreen.Page.HUD));
         l.add(t("clock", "Clock", "Your computer's time", Category.HUD, Icons.CLOCK, () -> PkConfig.get().hudClock, v -> PkConfig.get().hudClock = v, PkMenuScreen.Page.HUD));
+        l.add(t("day", "Day Counter", "Which Minecraft day it is", Category.HUD, Icons.CLOCK, () -> PkConfig.get().hudDay, v -> PkConfig.get().hudDay = v, PkMenuScreen.Page.HUD));
+        l.add(t("biome", "Biome", "The biome you're standing in", Category.HUD, Icons.COMPASS, () -> PkConfig.get().hudBiome, v -> PkConfig.get().hudBiome = v, PkMenuScreen.Page.HUD));
+        l.add(t("memory", "Memory", "How much memory the game uses", Category.HUD, Icons.PERFORMANCE, () -> PkConfig.get().hudMemory, v -> PkConfig.get().hudMemory = v, PkMenuScreen.Page.HUD));
+        l.add(t("server", "Server Address", "The server you're on", Category.HUD, Icons.SERVER, () -> PkConfig.get().hudServer, v -> PkConfig.get().hudServer = v, PkMenuScreen.Page.HUD));
         l.add(t("speed", "Speed", "Blocks per second", Category.HUD, Icons.SPEED, () -> PkConfig.get().hudSpeed, v -> PkConfig.get().hudSpeed = v, PkMenuScreen.Page.HUD));
         l.add(t("keystrokes", "Keystrokes", "Keys you press", Category.PVP, Icons.KEYBOARD, () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v, PkMenuScreen.Page.PVP));
         l.add(t("cps", "CPS", "Clicks per second", Category.PVP, Icons.MOUSE, () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v, PkMenuScreen.Page.PVP));

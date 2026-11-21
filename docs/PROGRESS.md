@@ -40,3 +40,5 @@ Known limits:
 - Fonts: Inter per GUI scale, PK Blockletter bitmap. Theme palette matches PK Launcher.
 - Repo made public on the user's request.
 Next: HUD editor (drag and drop), more themes + Theme Store, crosshair editor, freelook, waypoints, pause menu redesign, Ultra FPS Boost.
+
+- 02:10: HUD rebuilt as separate Lunar-style boxes (hud/HudElement, hud/HudLayout) + drag-and-drop editor (screen/HudEditorScreen, Right Ctrl, also Edit HUD in PK Menu). New items: day, biome, memory, server.

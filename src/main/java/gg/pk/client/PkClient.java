@@ -35,6 +35,7 @@ public final class PkClient implements ClientModInitializer {
     public static final Logger LOG = LoggerFactory.getLogger("PK Client");
 
     public static KeyBinding menuKey;
+    public static KeyBinding hudEditorKey;
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
@@ -46,12 +47,17 @@ public final class PkClient implements ClientModInitializer {
 
         gg.pk.client.mods.Zoom.key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.pk-client"));
+        hudEditorKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.hud_editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
 
         net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> gg.pk.client.hud.PkHud.render(ctx));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             gg.pk.client.hud.PkHud.tick(client);
+            while (hudEditorKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.HudEditorScreen(null));
+            }
             while (menuKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkModsScreen(null));
             }

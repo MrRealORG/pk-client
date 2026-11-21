@@ -63,7 +63,8 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Home screen: animated pixel theme, big PK logo, Continue, Quick Join with live player counts, your player, account and coins | Done |
 | PK Menu mod grid (Lunar/Feather style): categories, search, Options and Enabled/Disabled on every card | Done |
 | Menu themes: PK Red, End Void, Nether Ember, Night Sky, Sakura Evening, Minecraft World (animated pixel art) | Done |
-| HUD: FPS, CPS, coordinates and facing, ping, speed, clock, potion effects with time left, armor durability, keystrokes | Done |
+| HUD: FPS, CPS, coordinates and facing, ping, speed, clock, day, biome, memory, server, potion effects with time left, armor durability, keystrokes | Done |
+| Drag-and-drop HUD editor (Right Ctrl): snap guides, resize, hide, arrow-key nudge, reset | Done |
 | Zoom (hold C, scroll to adjust), Fullbright, Toggle sprint and sneak | Done |
 | Skin changer: upload to your Minecraft account, skin library, Classic/Slim, back to default | Done (needs a Microsoft sign-in) |
 | Replay: one-click install of the official ReplayMod | Done |
@@ -130,3 +131,4 @@ PK screens use [Inter](https://rsms.me/inter/) by Rasmus Andersson and PK Blockl
 ![Discover](docs/screenshots/discover.png)
 ![Mods](docs/screenshots/mods-menu.png)
 ![HUD](docs/screenshots/hud.png)
+![HUD editor](docs/screenshots/hud-editor.png)
