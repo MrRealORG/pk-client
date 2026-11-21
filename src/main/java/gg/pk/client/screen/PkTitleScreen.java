@@ -62,6 +62,10 @@ public class PkTitleScreen extends Screen {
             "Every menu works with Tab, arrows and Enter. No mouse needed.",
     };
 
+    private static volatile String lastWorldName;
+    private static volatile String lastWorldDisplay;
+    private static volatile boolean worldsRequested;
+
     private final MultiplayerServerListPinger pinger = new MultiplayerServerListPinger();
     private final List<ServerInfo> servers = new ArrayList<>();
     private boolean editing;
@@ -93,13 +97,27 @@ public class PkTitleScreen extends Screen {
         rightX = leftX + leftW + (compact ? 6 : 10);
         rightW = this.width - rightX - m;
 
-        // left column
+        // left column: one obvious first tap
+        if (!worldsRequested) loadLastWorld();
         int y = midY;
-        int playH = midH >= 150 ? 34 : 26;
-        addDrawableChild(new PkButton(leftX, y, leftW, playH, "Play", PkButton.Style.PRIMARY,
-                () -> client.setScreen(new SelectWorldScreen(this))).icon(Icons.PLAY).subtitle(playH >= 30 ? "Singleplayer" : null));
-        y += playH + 4;
+        int playH = midH >= 150 ? 36 : 28;
+        if (lastWorldName != null) {
+            String world = lastWorldName;
+            addDrawableChild(new PkButton(leftX, y, leftW, playH, "Continue", PkButton.Style.PRIMARY,
+                    () -> client.createIntegratedServerLoader().start(world, () -> client.setScreen(this)))
+                    .icon(Icons.PLAY).subtitle(playH >= 30 ? lastWorldDisplay : null));
+            y += playH + 4;
+        }
         int rowH = midH >= 150 ? 20 : 17;
+        if (lastWorldName != null) {
+            addDrawableChild(new PkButton(leftX, y, leftW, rowH, "All worlds", PkButton.Style.SECONDARY,
+                    () -> client.setScreen(new SelectWorldScreen(this))).icon(Icons.PACKS));
+            y += rowH + 3;
+        } else {
+            addDrawableChild(new PkButton(leftX, y, leftW, playH, "Play", PkButton.Style.PRIMARY,
+                    () -> client.setScreen(new SelectWorldScreen(this))).icon(Icons.PLAY).subtitle(playH >= 30 ? "Singleplayer" : null));
+            y += playH + 4;
+        }
         PkButton mp = addDrawableChild(new PkButton(leftX, y, leftW, rowH, "Multiplayer", PkButton.Style.SECONDARY, this::openMultiplayer).icon(Icons.SERVER));
         y += rowH + 3;
         PkButton realms = addDrawableChild(new PkButton(leftX, y, leftW, rowH, "Realms", PkButton.Style.SECONDARY,
@@ -256,6 +274,30 @@ public class PkTitleScreen extends Screen {
         };
     }
 
+    /** Finds the most recently played world off the main thread so Continue is one tap. */
+    private void loadLastWorld() {
+        worldsRequested = true;
+        try {
+            var list = client.getLevelStorage().getLevelList();
+            if (list.isEmpty()) return;
+            client.getLevelStorage().loadSummaries(list).thenAccept(summaries -> {
+                var best = summaries.stream()
+                        .filter(w -> !w.isLocked() && !w.isUnavailable() && w.isImmediatelyLoadable())
+                        .max(java.util.Comparator.comparingLong(net.minecraft.world.level.storage.LevelSummary::getLastPlayed));
+                best.ifPresent(w -> client.execute(() -> {
+                    lastWorldName = w.getName();
+                    lastWorldDisplay = w.getDisplayName();
+                    if (client.currentScreen == this) clearAndInit();
+                }));
+            });
+        } catch (Exception e) {
+            PkClient.LOG.debug("Could not list worlds", e);
+        }
+    }
+
+    /** Called after a world is left or deleted so Continue stays right. */
+    public static void refreshWorlds() { worldsRequested = false; lastWorldName = null; }
+
     private void loadServers() {
         servers.clear();
         for (BridgeMessages.QuickJoin q : PkClient.launcherServers()) {
@@ -310,15 +352,25 @@ public class PkTitleScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(0, 0, this.width, this.height, PkTheme.background());
+        if (PkConfig.get().worldBackground) {
+            this.renderPanoramaBackground(ctx, delta);   // the slowly turning Minecraft world
+            this.applyBlur();
+            ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(PkTheme.background(), 0.62f));
+            ctx.fill(0, 0, this.width, topH, Colors.withAlpha(PkTheme.background(), 0.5f));
+            ctx.fill(0, this.height - bottomH, this.width, this.height, Colors.withAlpha(PkTheme.background(), 0.5f));
+        } else {
+            ctx.fill(0, 0, this.width, this.height, PkTheme.background());
+        }
         TextRenderer tr = this.textRenderer;
         // top bar
         PkDraw.rect(ctx, 0, topH, this.width, 1, PkTheme.border());
         PkDraw.mark(ctx, leftX, 4, 12);
         PkDraw.text(ctx, tr, "PK CLIENT", leftX + 16, 6, PkTheme.text());
+        int chipW = PkDraw.coinChip(ctx, tr, this.width - leftX, 3, PkClient.coinsText(), PkClient.coins() != null);
         String ver = "Minecraft " + PkClient.mcVersion() + " \u00b7 Fabric \u00b7 PK Client " + PkClient.version();
-        if (tr.getWidth(ver) > this.width - leftX - 90) ver = "PK Client " + PkClient.version();
-        PkDraw.text(ctx, tr, ver, this.width - leftX - tr.getWidth(ver), 6, PkTheme.muted());
+        int room = this.width - leftX - chipW - 8 - (leftX + 80);
+        if (tr.getWidth(ver) > room) ver = "PK Client " + PkClient.version();
+        if (tr.getWidth(ver) <= room) PkDraw.text(ctx, tr, ver, this.width - leftX - chipW - 8 - tr.getWidth(ver), 6, PkTheme.muted());
         // bottom bar line
         PkDraw.rect(ctx, 0, this.height - bottomH, this.width, 1, PkTheme.border());
 
@@ -334,9 +386,14 @@ public class PkTitleScreen extends Screen {
         }
     }
 
+    /** Panels let the world show through a little when the world background is on. */
+    private static int glass() {
+        return PkConfig.get().worldBackground ? Colors.withAlpha(PkTheme.panel(), 0.80f) : PkTheme.panel();
+    }
+
     private void drawHero(DrawContext ctx, TextRenderer tr) {
         int x = rightX, y = midY, w = rightW, h = heroH;
-        PkDraw.panel(ctx, x, y, w, h);
+        PkDraw.panel(ctx, x, y, w, h, glass());
         int stageW = Math.min(w / 3, (int) (h * 0.9));
         PkDraw.soft(ctx, x + 1, y + 1, stageW, h - 2, PkTheme.accent());
         int skinH = Math.max(32, ((h - 10) / 32) * 32);
@@ -351,7 +408,7 @@ public class PkTitleScreen extends Screen {
     }
 
     private void drawCard(DrawContext ctx, TextRenderer tr, Card c) {
-        PkDraw.panel(ctx, c.x, c.y, c.w, c.h);
+        PkDraw.panel(ctx, c.x, c.y, c.w, c.h, glass());
         PkDraw.textFit(ctx, tr, widgetName(c.id), c.x + 6, c.y + 5, c.w - 12, PkTheme.text());
         int bx = c.x + 6, by = c.y + 18, bw = c.w - 12;
         switch (c.id) {

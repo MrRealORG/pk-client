@@ -11,7 +11,7 @@ import net.minecraft.util.Identifier;
 public final class PkDraw {
     public static final Identifier MARK = Identifier.of("pk-client", "textures/gui/mark.png");
     public static final Identifier ICONS = Identifier.of("pk-client", "textures/gui/icons.png");
-    public static final int ICON_SHEET_W = 256;
+    public static final int ICON_SHEET_W = 512;
     public static final int ICON_SHEET_H = 16;
 
     private PkDraw() {}
@@ -80,6 +80,16 @@ public final class PkDraw {
                 : (float) (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 300.0));
         int c = Colors.mix(PkTheme.panelRaised(), PkTheme.border(), pulse * 0.6f);
         soft(ctx, x, y, w, h, c);
+    }
+
+    /** PK Coins chip, right-aligned at xRight. Shows the real balance, or just "PK Coins" when unknown. Returns its width. */
+    public static int coinChip(DrawContext ctx, TextRenderer tr, int xRight, int y, String text, boolean known) {
+        int w = 9 + 4 + tr.getWidth(text) + 10;
+        int x = xRight - w;
+        soft(ctx, x, y, w, 13, gg.pk.client.theme.PkTheme.panelRaised());
+        icon(ctx, gg.pk.client.ui.Icons.COIN, x + 4, y + 2, 9, known ? 0xFFF5B700 : gg.pk.client.theme.PkTheme.muted());
+        text(ctx, tr, text, x + 16, y + 3, known ? gg.pk.client.theme.PkTheme.text() : gg.pk.client.theme.PkTheme.muted());
+        return w;
     }
 
     public static void mark(DrawContext ctx, int x, int y, int size) {

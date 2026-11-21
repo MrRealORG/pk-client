@@ -15,6 +15,12 @@ Done and checked in a running dev client (Xvfb, software GL):
 - Bridge client: theme, news, quick join, skin.
 - 7 unit tests pass.
 
+Later the same night:
+- PK Look built-in resource pack: vanilla buttons, sliders, text fields, tabs, scrollers, menu backgrounds and
+  separators retextured in PK style (on by default; toggle in Resource Packs). Checked on the Options screen.
+- Lobby: live blurred panorama behind it with a solid graphite layer and see-through panels; Continue last world.
+- PK Coins chip in the lobby top bar and PK Menu header, Coins card on Home (bridge `coins`).
+
 Next:
 1. Discover store (Modrinth search with cards, filters to the running version, dependencies, plan view).
 2. Ultra FPS Boost presets + FPS target mode + benchmark.

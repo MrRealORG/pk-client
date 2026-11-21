@@ -27,6 +27,10 @@
 |---|---|
 | ![Filter](docs/screenshots/filter-mono.png) | ![Menu](docs/screenshots/ingame-menu.png) |
 
+| Every vanilla menu in PK Look |
+|---|
+| ![PK Look](docs/screenshots/pk-look-options.png) |
+
 ## What it is
 
 Press **Play** in PK Launcher and the game itself feels like PK:
@@ -56,6 +60,9 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Colour filters and saturation / contrast / brightness | Done (v0.1) |
 | Real FPS monitor (FPS, 1% and 0.1% low, frame-time graph) | Done (v0.1) |
 | One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
+| PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
+| Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
+| PK Coins in the lobby and PK Menu (from PK Launcher) | Done, needs the launcher side |
 | Discover: in-game mods, shaders, resource packs from Modrinth | Planned (v0.2) |
 | Ultra FPS Boost presets, FPS target mode, benchmark | Planned (v0.2) |
 | Motion blur | Planned (v0.2) |

@@ -36,6 +36,7 @@ public final class PkBridge {
         void onQuickJoin(List<BridgeMessages.QuickJoin> servers);
         void onState(State state);
         void onSkin(BridgeMessages.Skin skin);
+        void onCoins(long balance);
     }
 
     private final Executor gameThread;
@@ -177,6 +178,10 @@ public final class PkBridge {
                 var servers = BridgeMessages.quickJoin(o);
                 gameThread.execute(() -> listener.onQuickJoin(servers));
             }
+            case "coins", "coins.changed" -> {
+                Long c = BridgeMessages.coins(o);
+                if (c != null) gameThread.execute(() -> listener.onCoins(c));
+            }
             case "skin" -> {
                 BridgeMessages.Skin sk = BridgeMessages.skin(o);
                 if (sk != null) gameThread.execute(() -> listener.onSkin(sk));
@@ -204,6 +209,7 @@ public final class PkBridge {
             ws.sendText(simple("news.list").toString(), true);
             ws.sendText(simple("quickjoin.list").toString(), true);
             ws.sendText(simple("skin.get").toString(), true);
+            ws.sendText(simple("coins.get").toString(), true);
             ws.request(1);
         }
 

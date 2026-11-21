@@ -38,6 +38,7 @@ public final class PkClient implements ClientModInitializer {
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
+    private static Long coins;
 
     @Override
     public void onInitializeClient() {
@@ -59,6 +60,11 @@ public final class PkClient implements ClientModInitializer {
                         () -> client.setScreen(new PkMenuScreen(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
             }
         });
+
+        // PK Look: every vanilla menu in PK style. A normal resource pack, on by default, can be turned off in Resource Packs.
+        FabricLoader.getInstance().getModContainer(MOD_ID).ifPresent(mod -> ResourceManagerHelper.registerBuiltinResourcePack(
+                Identifier.of(MOD_ID, "pk-look"), mod, net.minecraft.text.Text.literal("PK Look"),
+                net.fabricmc.fabric.api.resource.ResourcePackActivationType.DEFAULT_ENABLED));
 
         ResourceManagerHelper.get(ResourceType.CLIENT_RESOURCES).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override
@@ -84,13 +90,16 @@ public final class PkClient implements ClientModInitializer {
             public void onQuickJoin(List<BridgeMessages.QuickJoin> servers) { launcherServers = List.copyOf(servers); }
 
             @Override
+            public void onCoins(long balance) { coins = balance; }
+
+            @Override
             public void onSkin(BridgeMessages.Skin skin) {
                 gg.pk.client.ui.SkinView.setLauncherSkin(skin.png(), skin.slim(), skin.name());
             }
 
             @Override
             public void onState(PkBridge.State state) {
-                if (state != PkBridge.State.CONNECTED) PkTheme.clearLauncherTokens();
+                if (state != PkBridge.State.CONNECTED) { PkTheme.clearLauncherTokens(); coins = null; }
             }
         }, version(), mcVersion());
         bridge.start();
@@ -103,6 +112,13 @@ public final class PkClient implements ClientModInitializer {
     public static boolean launcherConnected() { return bridge != null && bridge.isConnected(); }
 
     public static List<BridgeMessages.NewsItem> news() { return news; }
+
+    /** PK Coins from the launcher, or null when unknown. Never invented. */
+    public static Long coins() { return coins; }
+
+    public static String coinsText() {
+        return coins == null ? "PK Coins" : String.format(java.util.Locale.ROOT, "%,d", coins);
+    }
 
     public static List<BridgeMessages.QuickJoin> launcherServers() { return launcherServers; }
 

@@ -43,8 +43,10 @@ im, d = new(); d.ellipse([1,1,10,10], outline=W, width=2); d.line([(9,9),(14,14)
 im, d = new(); d.polygon([(4,2),(13,8),(4,14)], fill=W); icons.append(im)
 # 15 server
 im, d = new(); d.rectangle([2,2,13,6], fill=W); d.rectangle([2,9,13,13], fill=W); d.rectangle([4,4,5,4], fill=(0,0,0,0)); d.rectangle([4,11,5,11], fill=(0,0,0,0)); icons.append(im)
-sheet = Image.new("RGBA", (16*len(icons), 16), (0,0,0,0))
+# 16 coin
+im, d = new(); d.ellipse([1,1,14,14], fill=W); d.ellipse([3,3,12,12], fill=(0,0,0,0)); d.rectangle([6,5,7,10], fill=W); d.rectangle([8,5,9,5], fill=W); d.rectangle([10,6,10,7], fill=W); d.rectangle([8,8,9,8], fill=W); icons.append(im)
+sheet = Image.new("RGBA", (16*32, 16), (0,0,0,0))
 for i, ic in enumerate(icons): sheet.paste(ic, (i*16, 0), ic)
 sheet.save("src/main/resources/assets/pk-client/textures/gui/icons.png")
-sheet.resize((16*len(icons)*8, 128), Image.NEAREST).save("/tmp/icons_preview.png")
+sheet.crop((0,0,16*len(icons),16)).resize((16*len(icons)*8, 128), Image.NEAREST).save("/tmp/icons_preview.png")
 print(sheet.size)

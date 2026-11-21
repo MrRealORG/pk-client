@@ -22,6 +22,7 @@ be newer than the other. Messages over 1 MB are dropped.
 | `news.list` | on connect | — |
 | `quickjoin.list` | on connect | — |
 | `skin.get` | on connect | — |
+| `coins.get` | on connect | — |
 
 ## Launcher → client
 
@@ -30,6 +31,7 @@ be newer than the other. Messages over 1 MB are dropped.
 | `theme` / `theme.changed` | `tokens: {accent, background, panel, text, muted}` as `#RRGGBB`, optional `reduceMotion` | Recolours every PK screen live (unless the player turned sync off or picked their own colours) |
 | `news.list` | `items: [{title, date}]` (max 10 used) | PK News lobby card |
 | `quickjoin.list` | `servers: [{name, address}]` (max 8 used) | Quick Join lobby card, pinged live by the game |
+| `coins` / `coins.changed` | `balance` (whole number ≥ 0) | PK Coins chip in the lobby and PK Menu |
 | `skin` | `png` (base64 PNG, 64×64 or 64×32), `slim`, `name` | Lobby hero and Skins page show the launcher's skin |
 
 Planned (spec §15/§19): `instance.info`, `content.changed`, `install.request`, `install.progress`, `account.list`,

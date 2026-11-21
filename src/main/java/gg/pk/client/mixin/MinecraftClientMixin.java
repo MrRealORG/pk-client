@@ -19,6 +19,7 @@ public abstract class MinecraftClientMixin {
     private Screen pk$titleScreen(Screen screen) {
         if (screen != null && screen.getClass() == TitleScreen.class && !PkConfig.get().classicTitleScreen
                 && !((MinecraftClient) (Object) this).isDemo()) {
+            PkTitleScreen.refreshWorlds();
             return new PkTitleScreen();
         }
         return screen;

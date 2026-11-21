@@ -91,6 +91,13 @@ public final class BridgeMessages {
         return new Skin(png, slim, name == null ? null : limit(name, 16));
     }
 
+    /** Parses {"type":"coins","balance":1240}. Returns null when missing or negative. */
+    public static Long coins(JsonObject o) {
+        if (!o.has("balance") || !o.get("balance").isJsonPrimitive() || !o.get("balance").getAsJsonPrimitive().isNumber()) return null;
+        long v = o.get("balance").getAsLong();
+        return v < 0 ? null : v;
+    }
+
     private static Integer color(JsonObject o, String key) { return Colors.parseHex(str(o, key)); }
 
     private static String str(JsonObject o, String key) {

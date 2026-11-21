@@ -28,6 +28,9 @@ public final class PkConfig {
     public boolean syncThemeWithLauncher = true;
     public boolean uiSounds = true;
     /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
+    /** Moving, blurred Minecraft world behind the lobby and PK Menu (off = solid graphite). */
+    public boolean worldBackground = true;
+    /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
     public String customAccent = "";
     /** Custom background as #RRGGBB, or empty for graphite / the launcher theme. */
     public String customBackground = "";

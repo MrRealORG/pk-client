@@ -77,4 +77,11 @@ class CoreTest {
         assertNull(BridgeMessages.skin(BridgeMessages.parse("{\"type\":\"skin\",\"png\":\"aGVsbG8=\"}")));
         assertNull(BridgeMessages.skin(BridgeMessages.parse("{\"type\":\"skin\",\"png\":\"%%%\"}")));
     }
+
+    @Test
+    void bridgeCoins() {
+        assertEquals(1240L, BridgeMessages.coins(BridgeMessages.parse("{\"type\":\"coins\",\"balance\":1240}")));
+        assertNull(BridgeMessages.coins(BridgeMessages.parse("{\"type\":\"coins\",\"balance\":-5}")));
+        assertNull(BridgeMessages.coins(BridgeMessages.parse("{\"type\":\"coins\",\"balance\":\"lots\"}")));
+    }
 }

@@ -76,6 +76,7 @@ public class PkMenuScreen extends Screen {
             new Entry("Reduce motion", "animation motion calm", Page.SETTINGS),
             new Entry("Sync theme with PK Launcher", "theme launcher colours", Page.SETTINGS),
             new Entry("UI sounds", "click sound audio", Page.SETTINGS),
+            new Entry("Moving world background", "background panorama blur lobby world", Page.SETTINGS),
             new Entry("Accent colour", "color colour theme red accent", Page.SETTINGS),
             new Entry("Background colour", "color colour theme dark background", Page.SETTINGS),
             new Entry("PK Menu key", "keybind right shift key controls", Page.SETTINGS),
@@ -148,7 +149,7 @@ public class PkMenuScreen extends Screen {
         ch = wy + wh - 6 - cy;
 
         // header: search + close
-        int sx = cx, sw = Math.max(60, cw - 20);
+        int sx = cx, sw = searchWidth();
         search = new TextFieldWidget(this.textRenderer, sx + 16, wy + 8, sw - 20, 10, Text.literal("Search"));
         search.setDrawsBackground(false);
         search.setMaxLength(48);
@@ -199,6 +200,11 @@ public class PkMenuScreen extends Screen {
             setFocused(search);
             search.setFocused(true);
         }
+    }
+
+    private int searchWidth() {
+        int chip = 9 + 4 + this.textRenderer.getWidth(PkClient.coinsText()) + 10;
+        return Math.max(60, cw - 20 - chip - 6);
     }
 
     private void openPage(Page p) {
@@ -323,6 +329,8 @@ public class PkMenuScreen extends Screen {
             statCard(ctx, tr, x, y, half, 46, "Mods loaded", String.valueOf(userMods().size()));
             statCard(ctx, tr, x + half + 6, y, w - half - 6, 46, "PK Launcher", launcherStatus());
         });
+        custom(46, (ctx, x, y, w) -> statCard(ctx, tr, x, y, w, 46, "PK Coins",
+                PkClient.coins() != null ? PkClient.coinsText() + " coins" : "Open PK Launcher to see your coins"));
         section("Quick settings");
         widget(new PkButton(0, 0, 0, 0, "Colour filter: " + ColorFilter.byId(PkConfig.get().colorFilter).label, PkButton.Style.SECONDARY, () -> {
             PkConfig.get().colorFilter = ColorFilter.byId(PkConfig.get().colorFilter).next().id;
@@ -626,6 +634,7 @@ public class PkMenuScreen extends Screen {
         toggle("Classic title screen", "Use the vanilla title screen instead of the PK lobby", () -> PkConfig.get().classicTitleScreen, v -> PkConfig.get().classicTitleScreen = v);
         section("Look and feel");
         toggle("Reduce motion", "Turn off animations", () -> PkConfig.get().reduceMotion, v -> PkConfig.get().reduceMotion = v);
+        toggle("Moving world background", "A slow, blurred Minecraft world behind the lobby", () -> PkConfig.get().worldBackground, v -> PkConfig.get().worldBackground = v);
         toggle("UI sounds", "Quiet clicks in PK screens", () -> PkConfig.get().uiSounds, v -> PkConfig.get().uiSounds = v);
         toggle("Sync theme with PK Launcher", PkClient.launcherConnected() ? "Using your launcher theme" : "Open PK Launcher to sync",
                 () -> PkConfig.get().syncThemeWithLauncher, v -> PkConfig.get().syncThemeWithLauncher = v);
@@ -764,7 +773,11 @@ public class PkMenuScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         float p = Ease.progress(openedAt, 200);
-        if (client.world == null) ctx.fill(0, 0, this.width, this.height, PkTheme.background());
+        if (client.world == null && PkConfig.get().worldBackground) {
+            this.renderPanoramaBackground(ctx, delta);
+            this.applyBlur();
+            ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(PkTheme.background(), 0.55f));
+        } else if (client.world == null) ctx.fill(0, 0, this.width, this.height, PkTheme.background());
         else ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF000000, 0.55f * p));
         ctx.getMatrices().push();
         ctx.getMatrices().translate(0f, (1f - p) * 8f, 0f);
@@ -776,13 +789,14 @@ public class PkMenuScreen extends Screen {
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         TextRenderer tr = this.textRenderer;
         // window
-        PkDraw.panel(ctx, wx, wy, ww, wh, PkTheme.background());
+        PkDraw.panel(ctx, wx, wy, ww, wh, Colors.withAlpha(PkTheme.background(), 0.94f));
         // header
         PkDraw.rect(ctx, wx + 1, wy + headerH, ww - 2, 1, PkTheme.border());
         PkDraw.mark(ctx, wx + 6, wy + 5, 12);
         if (!iconRail) PkDraw.text(ctx, tr, "PK Menu", wx + 22, wy + 7, PkTheme.text());
         // search box
-        int sx = cx, sw = Math.max(60, cw - 20);
+        int sx = cx, sw = searchWidth();
+        PkDraw.coinChip(ctx, tr, wx + ww - 24, wy + 5, PkClient.coinsText(), PkClient.coins() != null);
         PkDraw.panel(ctx, sx, wy + 4, sw, 15, PkTheme.panel());
         PkDraw.icon(ctx, Icons.SEARCH, sx + 4, wy + 7, 9, PkTheme.muted());
         // rail separator
