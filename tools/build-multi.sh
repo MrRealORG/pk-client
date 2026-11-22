@@ -27,9 +27,9 @@ declare -A FABRIC=(
   [1.21.10]=0.138.4+1.21.10      [1.21.11]=0.141.6+1.21.11
 )
 
-# 1.21.9+ builds are scaffolded (src/main/java129) but still fail on the input-API rewrite
-# (Screen.keyPressed(KeyInput), KeyBinding.Category, authlib 7) - see docs/VERSIONS.md.
-VERSIONS=(1.21.4 1.21.1 1.21.8 1.21 1.21.2 1.21.3 1.21.5 1.21.6 1.21.7)
+# 1.21.9-1.21.11 use the java129 family (new input/mouse API). 26.x has no Yarn mappings
+# published yet, so it cannot be built - see docs/VERSIONS.md.
+VERSIONS=(1.21.4 1.21.1 1.21.8 1.21 1.21.2 1.21.3 1.21.5 1.21.6 1.21.7 1.21.9 1.21.10 1.21.11)
 if [ "$#" -gt 0 ]; then VERSIONS=("$@"); fi
 
 RESULT=()

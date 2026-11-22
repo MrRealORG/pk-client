@@ -1,9 +1,9 @@
 package gg.pk.client.mixin;
 
 import gg.pk.client.splash.PkSplash;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.SplashOverlay;
-import net.minecraft.client.texture.TextureManager;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import org.spongepowered.asm.mixin.Final;
@@ -24,9 +24,12 @@ public abstract class SplashOverlayMixin {
     @Shadow private long reloadCompleteTime;
     @Shadow private long reloadStartTime;
 
+    // No target parameters in the handler on purpose: SplashOverlay.init takes (MinecraftClient)
+    // on 1.21/1.21.1 and (TextureManager) on 1.21.2+, so a typed handler can only match one era.
+    // A parameter-less handler plus a runtime lookup works on every version.
     @Inject(method = "init", at = @At("TAIL"))
-    private static void pk$registerTextures(TextureManager textureManager, CallbackInfo ci) {
-        PkSplash.registerTextures(textureManager);
+    private static void pk$registerTextures(CallbackInfo ci) {
+        PkSplash.registerTextures(MinecraftClient.getInstance().getTextureManager());
     }
 
     /** Background: PK graphite (or the theme background) instead of Mojang red. */
