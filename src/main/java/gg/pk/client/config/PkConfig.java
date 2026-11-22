@@ -32,6 +32,8 @@ public final class PkConfig {
     public boolean worldBackground = true;
     /** Animated pixel theme behind PK menus (see ThemeBackground.Theme ids). */
     public String menuTheme = "pk-red";
+    /** Menus take the accent and background of the pixel theme (custom colours still win). */
+    public boolean themeColours = true;
     /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
     public String customAccent = "";
     /** Custom background as #RRGGBB, or empty for graphite / the launcher theme. */
@@ -63,8 +65,31 @@ public final class PkConfig {
     public boolean hudBiome = false;
     public boolean hudMemory = false;
     public boolean hudServer = false;
+    public boolean hudCompass = true;
+    public boolean hudCombo = false;
+    public boolean hudReach = false;
+    public boolean hudItems = false;
     /** HUD editor positions: id -> {x fraction, y fraction, own scale}. Missing = default spot. */
     public java.util.Map<String, float[]> hudLayout = new java.util.HashMap<>();
+    // Crosshair, hit colour, block outline (see mods/Crosshair)
+    public boolean crosshairCustom = false;
+    public String crosshairStyle = "cross";
+    public int crosshairSize = 5;        // arm length, screen pixels
+    public int crosshairGap = 2;
+    public int crosshairThickness = 2;
+    public int crosshairOpacity = 100;   // %
+    public String crosshairColor = "#FFFFFF";
+    public boolean crosshairOutline = true;
+    public boolean crosshairDot = false;
+    public boolean crosshairHighlight = true;
+    public String crosshairTargetColor = "#F2333F";
+    public boolean blockOutlineCustom = false;
+    public String blockOutlineColor = "#F2333F";
+    public int blockOutlineOpacity = 80;
+    public boolean blockOutlineThick = false;
+    public boolean hitColorCustom = false;
+    public String hitColor = "#F2333F";
+    public int hitOpacity = 50;
     // Mods
     public boolean zoom = true;
     public boolean zoomScroll = true;
@@ -121,6 +146,17 @@ public final class PkConfig {
         }
         hudLayout = layout;
         if (menuTheme == null || menuTheme.isBlank()) menuTheme = "pk-red";
+        if (crosshairStyle == null || !gg.pk.client.mods.Crosshair.isStyle(crosshairStyle)) crosshairStyle = "cross";
+        crosshairSize = clamp(crosshairSize, 1, 20);
+        crosshairGap = clamp(crosshairGap, 0, 12);
+        crosshairThickness = clamp(crosshairThickness, 1, 6);
+        crosshairOpacity = clamp(crosshairOpacity, 10, 100);
+        blockOutlineOpacity = clamp(blockOutlineOpacity, 10, 100);
+        hitOpacity = clamp(hitOpacity, 0, 90);
+        if (gg.pk.client.util.Colors.parseHex(crosshairColor) == null) crosshairColor = "#FFFFFF";
+        if (gg.pk.client.util.Colors.parseHex(crosshairTargetColor) == null) crosshairTargetColor = "#F2333F";
+        if (gg.pk.client.util.Colors.parseHex(blockOutlineColor) == null) blockOutlineColor = "#F2333F";
+        if (gg.pk.client.util.Colors.parseHex(hitColor) == null) hitColor = "#F2333F";
         filterContrast = clamp(filterContrast, 50, 150);
         filterBrightness = clamp(filterBrightness, 50, 150);
         if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";

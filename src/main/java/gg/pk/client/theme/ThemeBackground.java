@@ -13,16 +13,25 @@ import java.util.Random;
  */
 public final class ThemeBackground {
     public enum Theme {
-        PK_RED("pk-red", "PK Red", "The PK band, pixel drips and sparks"),
-        END_VOID("end-void", "End Void", "Crystals pulse above a floating island"),
-        NETHER_EMBER("nether-ember", "Nether Ember", "Lava glow and rising embers"),
-        NIGHT_SKY("night-sky", "Night Sky", "Stars, a pixel moon, quiet hills"),
-        SAKURA("sakura", "Sakura Evening", "Blossom petals drifting at dusk"),
-        WORLD("world", "Minecraft World", "The slowly turning game world");
+        PK_RED("pk-red", "PK Red", "The PK band, pixel drips and sparks", 0xFFF2333F, 0xFF141518, "Classic"),
+        END_VOID("end-void", "End Void", "Crystals pulse above a floating island", 0xFFB28CFF, 0xFF15121C, "Dimensions"),
+        NETHER_EMBER("nether-ember", "Nether Ember", "Lava glow and rising embers", 0xFFFF5A2A, 0xFF1A1312, "Dimensions"),
+        NIGHT_SKY("night-sky", "Night Sky", "Stars, a pixel moon, quiet hills", 0xFF6F8CFF, 0xFF11141D, "Calm"),
+        SAKURA("sakura", "Sakura", "Blossom petals drifting at dusk", 0xFFF29BB6, 0xFF1C1519, "Calm"),
+        RETRO_ARCADE("retro-arcade", "Retro Arcade", "A neon sun, a rolling grid and pixel invaders", 0xFFFF4FB8, 0xFF140F1C, "Fun"),
+        DEEP_OCEAN("deep-ocean", "Deep Ocean", "Light rays, swaying kelp and passing fish", 0xFF2FA8FF, 0xFF0E151C, "Calm"),
+        DESERT_DUSK("desert-dusk", "Desert Dusk", "A low sun over dunes and a desert temple", 0xFFFF8A3D, 0xFF1C1612, "Calm"),
+        SNOWFALL("snowfall", "Snowfall", "Snowy pines and a warm cabin window", 0xFF7FC8FF, 0xFF121519, "Seasonal"),
+        HALLOWEEN("halloween", "Halloween", "Bats, a big moon and glowing pumpkins", 0xFFFF7A1A, 0xFF16121A, "Seasonal"),
+        WORLD("world", "Minecraft World", "The slowly turning game world", 0xFFF2333F, 0xFF141518, "Classic");
 
-        public final String id, title, about;
+        public final String id, title, about, group;
+        /** The menu accent and background this theme uses when "Menu colours follow the theme" is on. */
+        public final int accent, background;
 
-        Theme(String id, String title, String about) { this.id = id; this.title = title; this.about = about; }
+        Theme(String id, String title, String about, int accent, int background, String group) {
+            this.id = id; this.title = title; this.about = about; this.accent = accent; this.background = background; this.group = group;
+        }
 
         public static Theme byId(String id) {
             for (Theme t : values()) if (t.id.equals(id)) return t;
@@ -30,10 +39,10 @@ public final class ThemeBackground {
         }
     }
 
-    private static final float[][] STARS = new float[90][3];
-    private static final float[][] PARTS = new float[48][4];
-    private static final int[] RIDGE = new int[64];
-    private static final int[] RIDGE2 = new int[64];
+    static final float[][] STARS = new float[90][3];
+    static final float[][] PARTS = new float[48][4];
+    static final int[] RIDGE = new int[64];
+    static final int[] RIDGE2 = new int[64];
 
     static {
         Random r = new Random(1337);
@@ -63,6 +72,11 @@ public final class ThemeBackground {
             case NETHER_EMBER -> nether(ctx, x, y, w, h, p, time);
             case NIGHT_SKY -> nightSky(ctx, x, y, w, h, p, time);
             case SAKURA -> sakura(ctx, x, y, w, h, p, time);
+            case RETRO_ARCADE -> ExtraThemes.arcade(ctx, x, y, w, h, p, time);
+            case DEEP_OCEAN -> ExtraThemes.ocean(ctx, x, y, w, h, p, time);
+            case DESERT_DUSK -> ExtraThemes.desert(ctx, x, y, w, h, p, time);
+            case SNOWFALL -> ExtraThemes.snow(ctx, x, y, w, h, p, time);
+            case HALLOWEEN -> ExtraThemes.halloween(ctx, x, y, w, h, p, time);
             case WORLD -> ctx.fill(x, y, x + w, y + h, 0xFF141518);
         }
     }
@@ -72,7 +86,7 @@ public final class ThemeBackground {
     // ---------------------------------------------------------------- PK Red
 
     private static void pkRed(DrawContext ctx, int x, int y, int w, int h, int p, double t) {
-        int red = PkTheme.accent();
+        int red = PkTheme.baseAccent();
         px(ctx, x, y, w, h, 0xFF141518);
         int top = y + (int) (h * 0.30), bottom = y + (int) (h * 0.70);
         px(ctx, x, top, w, bottom - top, red);
@@ -244,7 +258,7 @@ public final class ThemeBackground {
 
     // ---------------------------------------------------------------- shared
 
-    private static void stars(DrawContext ctx, int x, int y, int w, int h, int p, double t, int c1, int c2) {
+    static void stars(DrawContext ctx, int x, int y, int w, int h, int p, double t, int c1, int c2) {
         for (float[] s : STARS) {
             float tw = (float) (0.35 + 0.65 * Math.abs(Math.sin(t * (0.6 + s[2]) + s[2] * 20)));
             int c = Colors.withAlpha(s[2] < 0.7f ? c1 : c2, tw);

@@ -19,7 +19,7 @@ public final class HudLayout {
 
     private static final HudElement[] LEFT_STACK = {
             HudElement.FPS, HudElement.CPS, HudElement.PING, HudElement.SPEED, HudElement.CLOCK, HudElement.DAY,
-            HudElement.BIOME, HudElement.MEMORY, HudElement.SERVER, HudElement.COORDS};
+            HudElement.BIOME, HudElement.MEMORY, HudElement.SERVER, HudElement.COMBO, HudElement.REACH, HudElement.ITEMS, HudElement.COORDS};
 
     private HudLayout() {}
 
@@ -46,8 +46,13 @@ public final class HudLayout {
         var saved = PkConfig.get().hudLayout;
         float g = globalScale();
         List<Placed> out = new ArrayList<>();
+        // Moved items first, so items still in their default spot can step around them.
+        List<HudElement> order = new ArrayList<>();
+        for (HudElement e : HudElement.values()) if (saved.containsKey(e.id)) order.add(e);
+        for (HudElement e : LEFT_STACK) if (!saved.containsKey(e.id)) order.add(e);
+        for (HudElement e : HudElement.values()) if (!order.contains(e)) order.add(e);
         float stackY = MARGIN, rightY = MARGIN;
-        for (HudElement e : HudElement.values()) {
+        for (HudElement e : order) {
             if (!e.enabled()) continue;
             int[] size = e.size(mc, tr, preview);
             if (size == null) continue;
@@ -65,20 +70,38 @@ public final class HudLayout {
             } else if (e == HudElement.ARMOR) {
                 x = sw - MARGIN - w;
                 y = Math.max(rightY, sh / 2f - h / 2f);
+            } else if (e == HudElement.COMPASS) {
+                x = (sw - w) / 2f;
+                y = MARGIN;
             } else if (e == HudElement.KEYSTROKES) {
                 x = sw - MARGIN - w;
                 y = sh - MARGIN - h;
             } else {
                 x = MARGIN;
-                y = stackY;
-                stackY += h + GAP;
+                y = freeY(out, x, stackY, w, h);
+                stackY = y + h + GAP;
             }
-            Placed p = new Placed(e, x, y, size[0], size[1], s);
-            out.add(p);
+            out.add(new Placed(e, x, y, size[0], size[1], s));
         }
         // keep the default stack order stable no matter the enum order
         out.sort((a, b) -> Integer.compare(order(a.e()), order(b.e())));
         return out;
+    }
+
+    /** The first y at or below {@code y} where a w*h box at x overlaps nothing already placed. */
+    static float freeY(List<Placed> placed, float x, float y, float w, float h) {
+        boolean moved = true;
+        int guard = 0;
+        while (moved && guard++ < 64) {
+            moved = false;
+            for (Placed p : placed) {
+                if (x < p.right() + GAP && x + w + GAP > p.x() && y < p.bottom() + GAP && y + h + GAP > p.y()) {
+                    y = p.bottom() + GAP;
+                    moved = true;
+                }
+            }
+        }
+        return y;
     }
 
     private static int order(HudElement e) {

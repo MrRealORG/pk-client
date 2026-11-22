@@ -68,7 +68,11 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | One-click Simple Voice Chat install, one-click Iris + Sodium install | Done (v0.1) |
 | Home screen: animated pixel theme, big PK logo, Continue, Quick Join with live player counts, your player, account and coins | Done |
 | PK Menu mod grid (Lunar/Feather style): categories, search, Options and Enabled/Disabled on every card | Done |
-| Menu themes: PK Red, End Void, Nether Ember, Night Sky, Sakura Evening, Minecraft World (animated pixel art) | Done |
+| Menu themes: PK Red, End Void, Nether Ember, Night Sky, Sakura, Retro Arcade, Deep Ocean, Desert Dusk, Snowfall, Halloween, Minecraft World (animated pixel art) | Done |
+| Theme Store: live animated previews, try before you apply, menus take the theme's colours (can be turned off) | Done |
+| Crosshair editor: 7 shapes, size, gap, thickness, outline, dot, colour, opacity, turns red on a target, live preview | Done |
+| Block outline colour and thickness, hit colour (tint when a mob is hurt) | Done |
+| HUD: direction bar (compass), combo counter, reach display (display only), arrow and totem counter | Done |
 | HUD: FPS, CPS, coordinates and facing, ping, speed, clock, day, biome, memory, server, potion effects with time left, armor durability, keystrokes | Done |
 | Key Sounds: creamy or clicky keyboard sounds and mouse clicks, PK's own sounds, volume slider | Done |
 | Drag-and-drop HUD editor (Right Ctrl): snap guides, resize, hide, arrow-key nudge, reset | Done |
@@ -84,7 +88,7 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | PK Menu hotbar: the website's slot navigation, press 1-9 and 0 or click a slot | Done |
 | Account changer through PK Launcher (bridge protocol 1) | Done |
 | 12 Minecraft versions: 1.21 - 1.21.11, one jar each (26.x waits on Yarn mappings) | Done |
-| PvP suite extras and quality-of-life | Planned (v0.4) |
+| Freelook, waypoints, chat tweaks, screenshot gallery, pause menu redesign | Planned (v0.4) |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
 The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).

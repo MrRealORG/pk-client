@@ -11,7 +11,10 @@
     "InGameHudMixin",
     "LightmapMixin",
     "GameRendererFovMixin",
-    "KeyboardMixin"
+    "KeyboardMixin",
+    "OverlayTextureAccessor",
+    "OverlayTextureMixin",
+    "WorldRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -70,6 +70,10 @@ public final class Modules {
         l.add(t("biome", "Biome", "The biome you're standing in", Category.HUD, Icons.COMPASS, () -> PkConfig.get().hudBiome, v -> PkConfig.get().hudBiome = v, PkMenuScreen.Page.HUD));
         l.add(t("memory", "Memory", "How much memory the game uses", Category.HUD, Icons.PERFORMANCE, () -> PkConfig.get().hudMemory, v -> PkConfig.get().hudMemory = v, PkMenuScreen.Page.HUD));
         l.add(t("server", "Server Address", "The server you're on", Category.HUD, Icons.SERVER, () -> PkConfig.get().hudServer, v -> PkConfig.get().hudServer = v, PkMenuScreen.Page.HUD));
+        l.add(tn("compass", "Direction Bar", "Compass strip at the top", Category.HUD, Icons.COMPASS, () -> PkConfig.get().hudCompass, v -> PkConfig.get().hudCompass = v, PkMenuScreen.Page.HUD));
+        l.add(tn("combo", "Combo Counter", "Hits in a row", Category.PVP, Icons.PVP, () -> PkConfig.get().hudCombo, v -> PkConfig.get().hudCombo = v, PkMenuScreen.Page.HUD));
+        l.add(tn("reach", "Reach Display", "Distance of your last hit", Category.PVP, Icons.PVP, () -> PkConfig.get().hudReach, v -> PkConfig.get().hudReach = v, PkMenuScreen.Page.HUD));
+        l.add(tn("items", "Item Counter", "Arrows and totems", Category.HUD, Icons.ARMOR, () -> PkConfig.get().hudItems, v -> PkConfig.get().hudItems = v, PkMenuScreen.Page.HUD));
         l.add(t("speed", "Speed", "Blocks per second", Category.HUD, Icons.SPEED, () -> PkConfig.get().hudSpeed, v -> PkConfig.get().hudSpeed = v, PkMenuScreen.Page.HUD));
         l.add(t("keystrokes", "Keystrokes", "Keys you press", Category.PVP, Icons.KEYBOARD, () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v, PkMenuScreen.Page.PVP));
         l.add(t("cps", "CPS", "Clicks per second", Category.PVP, Icons.MOUSE, () -> PkConfig.get().hudCps, v -> PkConfig.get().hudCps = v, PkMenuScreen.Page.PVP));
@@ -86,6 +90,8 @@ public final class Modules {
                     else { cfg.lastColorFilter = cfg.colorFilter; cfg.colorFilter = "none"; }
                     gg.pk.client.visual.ColorFilterRenderer.resetFailure();
                 }, PkMenuScreen.Page.VISUALS));
+        l.add(tn("crosshair", "Crosshair", "Your own crosshair, hit colour and block outline", Category.PVP, Icons.PVP,
+                () -> PkConfig.get().crosshairCustom, v -> PkConfig.get().crosshairCustom = v, null));
         l.add(tn("themes", "Menu Themes", "Animated pixel backgrounds", Category.VISUAL, Icons.VISUALS,
                 () -> !"world".equals(PkConfig.get().menuTheme), v -> PkConfig.get().menuTheme = v ? "pk-red" : "world", PkMenuScreen.Page.SETTINGS));
         l.add(get("replay", "Replay", "Record and watch games (ReplayMod)", Icons.REPLAY, "replaymod", "replaymod", null));

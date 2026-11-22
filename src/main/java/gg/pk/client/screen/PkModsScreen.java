@@ -61,16 +61,9 @@ public class PkModsScreen extends Screen {
         TextRenderer tr = this.textRenderer;
 
         // tabs
-        String[] tabs = {"Mods", "Skins", "Store", "Settings"};
-        int tw = 0;
-        for (String t : tabs) tw += PkFont.blockWidth(tr, t) + 16;
-        int tx = wx + (ww - tw) / 2;
-        if (tx < wx + 92) tx = wx + 92;
-        for (String t : tabs) {
-            int w = PkFont.blockWidth(tr, t) + 16;
-            addDrawableChild(new Tab(tx, wy + 4, w, 20, t));
-            tx += w;
-        }
+        List<MenuTabs.Tab> tabs = MenuTabs.build(tr, this, parent, wx, wy, ww, "Mods");
+        tabs.forEach(this::addDrawableChild);
+        int tx = MenuTabs.end(tabs);
         if (client != null && client.player != null) {
             int ew = PkFont.width(tr, "Edit HUD") + 16;
             if (tx + 4 < wx + ww - 24 - ew) {
@@ -214,38 +207,6 @@ public class PkModsScreen extends Screen {
 
     // ------------------------------------------------------------------ widgets
 
-    private final class Tab extends PressableWidget {
-        Tab(int x, int y, int w, int h, String label) { super(x, y, w, h, Text.literal(label)); }
-
-        boolean selected() { return getMessage().getString().equals("Mods"); }
-
-        @Override
-        public void onPress() {
-            switch (getMessage().getString()) {
-                case "Skins" -> client.setScreen(new PkMenuScreen(PkModsScreen.this, PkMenuScreen.Page.SKINS));
-                case "Store" -> client.setScreen(new PkMenuScreen(PkModsScreen.this, PkMenuScreen.Page.PACKS));
-                case "Settings" -> client.setScreen(new PkMenuScreen(PkModsScreen.this, PkMenuScreen.Page.HOME));
-                default -> { }
-            }
-        }
-
-        @Override
-        public void playDownSound(SoundManager sm) { PkButton.playClick(sm); }
-
-        @Override
-        protected void renderWidget(DrawContext ctx, int mx, int my, float d) {
-            TextRenderer tr = textRenderer;
-            String l = getMessage().getString();
-            int c = selected() ? 0xFFF3F1EE : (isHovered() || isFocused() ? 0xFFD6D7DA : PkTheme.muted());
-            int lw = PkFont.blockWidth(tr, l);
-            PkFont.drawBlock(ctx, tr, l, getX() + (getWidth() - lw) / 2, getY() + 7, c);
-            if (selected()) ctx.fill(getX() + 6, getY() + getHeight() + 1, getX() + getWidth() - 6, getY() + getHeight() + 3, PkTheme.accent());
-        }
-
-        @Override
-        protected void appendClickableNarrations(NarrationMessageBuilder b) { appendDefaultNarrations(b); }
-    }
-
     private final class Pill extends PressableWidget {
         private final Modules.Category cat;
 
@@ -290,14 +251,24 @@ public class PkModsScreen extends Screen {
             else if (wasRunning) { wasRunning = false; }
         }
 
+        private boolean hasOptions() { return m.options() != null || m.id().equals("themes") || m.id().equals("crosshair"); }
+
+        private void openOptions() {
+            switch (m.id()) {
+                case "themes" -> client.setScreen(new ThemeStoreScreen(parent));
+                case "crosshair" -> client.setScreen(new CrosshairScreen(PkModsScreen.this));
+                default -> client.setScreen(new PkMenuScreen(PkModsScreen.this, m.options()));
+            }
+        }
+
         private int barY() { return getY() + getHeight() - 18; }
         private int optY() { return getY() + getHeight() - 34; }
 
         @Override
         public void onClick(double mx, double my) {
             if (my < gy || my > gy + gh) return;
-            if (my >= optY() && my < optY() + 13 && m.options() != null) {
-                client.setScreen(new PkMenuScreen(PkModsScreen.this, m.options()));
+            if (my >= optY() && my < optY() + 13 && hasOptions()) {
+                openOptions();
                 return;
             }
             onPress();
@@ -344,7 +315,7 @@ public class PkModsScreen extends Screen {
 
             // options
             int oy = optY();
-            if (m.options() != null) {
+            if (hasOptions()) {
                 boolean oh = isHovered() && my >= oy && my < oy + 13;
                 Round.fill(ctx, x + 6, oy, w - 12, 13, 3, oh ? Colors.lighten(PkTheme.panelRaised(), 10) : PkTheme.panelRaised());
                 int lw = PkFont.blockWidth(tr, "Options");

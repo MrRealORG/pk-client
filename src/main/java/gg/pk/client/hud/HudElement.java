@@ -81,6 +81,81 @@ public enum HudElement {
             return preview ? placeholder("IP", "on servers") : null;
         }
     },
+    COMBO("combo", "Combo counter", c -> c.hudCombo, (c, v) -> c.hudCombo = v) {
+        @Override String[] text(MinecraftClient mc, boolean preview) {
+            int n = Combat.combo(System.currentTimeMillis());
+            return pair("Combo", Integer.toString(n));
+        }
+    },
+    REACH("reach", "Reach display", c -> c.hudReach, (c, v) -> c.hudReach = v) {
+        @Override String[] text(MinecraftClient mc, boolean preview) {
+            double r = Combat.reach(System.currentTimeMillis());
+            if (r < 0) return preview ? placeholder("Reach", "after a hit") : pair("Reach", "-");
+            return pair("Reach", String.format(Locale.ROOT, "%.2f m", r));
+        }
+    },
+    ITEMS("items", "Item counter", c -> c.hudItems, (c, v) -> c.hudItems = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            int[] n = itemCounts(mc);
+            int shown = (n[0] > 0 ? 1 : 0) + (n[1] > 0 ? 1 : 0);
+            if (shown == 0) return preview ? new int[]{PAD + PkFont.width(tr, "Arrows and totems") + PAD, 15} : null;
+            int w = 0;
+            if (n[0] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Integer.toString(n[0])) + 3;
+            if (n[1] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Integer.toString(n[1])) + 3;
+            return new int[]{w + 2, 18};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            int[] n = itemCounts(mc);
+            box(ctx, w, h);
+            if (n[0] == 0 && n[1] == 0) { PkFont.draw(ctx, tr, "Arrows and totems", PAD, 4, MUTE); return; }
+            int x = 3;
+            if (n[0] > 0) {
+                ctx.drawItem(new ItemStack(net.minecraft.item.Items.ARROW), x, 1);
+                x += 19;
+                PkFont.draw(ctx, tr, Integer.toString(n[0]), x, 5, INK);
+                x += PkFont.width(tr, Integer.toString(n[0])) + 6;
+            }
+            if (n[1] > 0) {
+                ctx.drawItem(new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), x, 1);
+                x += 19;
+                PkFont.draw(ctx, tr, Integer.toString(n[1]), x, 5, n[1] == 1 ? PkTheme.accent() : INK);
+            }
+        }
+    },
+    COMPASS("compass", "Direction bar", c -> c.hudCompass, (c, v) -> c.hudCompass = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            return mc.player == null ? null : new int[]{COMPASS_W, 24};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            box(ctx, w, h);
+            float heading = Combat.heading(MathHelper.wrapDegrees(mc.player.getYaw()));
+            float span = 150f;                 // degrees across the bar
+            float ppd = (w - 8) / span;        // pixels per degree
+            int cx = w / 2;
+            int start = (int) Math.floor((heading - span / 2) / 15f) * 15;
+            for (int d = start; d <= heading + span / 2; d += 15) {
+                float x = cx + (d - heading) * ppd;
+                if (x < 4 || x > w - 4) continue;
+                int deg = Math.floorMod(d, 360);
+                int ix = Math.round(x);
+                float edge = Math.min(x - 4, w - 4 - x) / 18f;   // fade at the ends
+                float a = Math.max(0.15f, Math.min(1f, edge));
+                if (deg % 45 == 0) {
+                    String p = Combat.point(deg);
+                    boolean main = deg % 90 == 0;
+                    int col = Colors.withAlpha(deg == 0 ? PkTheme.accent() : (main ? INK : MUTE), a);
+                    if (main) PkFont.drawBold(ctx, tr, p, ix - PkFont.boldWidth(tr, p) / 2, 4, col);
+                    else PkFont.draw(ctx, tr, p, ix - PkFont.width(tr, p) / 2, 4, col);
+                } else {
+                    ctx.fill(ix, 6, ix + 1, 10, Colors.withAlpha(MUTE, a * 0.8f));
+                }
+            }
+            // centre marker and exact degrees
+            ctx.fill(cx - 1, 0, cx + 1, 3, PkTheme.accent());
+            String deg = Math.round(heading) % 360 + "\u00b0";
+            PkFont.draw(ctx, tr, deg, cx - PkFont.width(tr, deg) / 2, h - 10, MUTE);
+        }
+    },
     COORDS("coords", "Coordinates", c -> c.hudCoords, (c, v) -> c.hudCoords = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
             if (mc.player == null) return null;
@@ -175,7 +250,7 @@ public enum HudElement {
         }
     };
 
-    static final int PAD = 5, LINE = 10, K = 22, G = 2;
+    static final int PAD = 5, LINE = 10, K = 22, G = 2, COMPASS_W = 150;
     static final int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE;
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -268,6 +343,20 @@ public enum HudElement {
     static String roman(int n) {
         String[] r = {"", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
         return n >= 0 && n < r.length ? r[n] : Integer.toString(n);
+    }
+
+    /** {arrows of every kind, totems} across the whole inventory, offhand included. */
+    static int[] itemCounts(MinecraftClient mc) {
+        int[] n = new int[2];
+        if (mc.player == null) return n;
+        var inv = mc.player.getInventory();
+        for (int i = 0; i < inv.size(); i++) {
+            ItemStack st = inv.getStack(i);
+            if (st.isEmpty()) continue;
+            if (st.isIn(net.minecraft.registry.tag.ItemTags.ARROWS)) n[0] += st.getCount();
+            else if (st.isOf(net.minecraft.item.Items.TOTEM_OF_UNDYING)) n[1] += st.getCount();
+        }
+        return n;
     }
 
     static List<ItemStack> armor(MinecraftClient mc) {

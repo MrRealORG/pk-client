@@ -63,9 +63,22 @@ public final class PkClient implements ClientModInitializer {
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
 
+        // Combo and reach (display only): measured when you hit something.
+        net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
+            if (world.isClient && player == net.minecraft.client.MinecraftClient.getInstance().player && target.isAttackable()) {
+                net.minecraft.util.math.Vec3d eye = player.getEyePos();
+                net.minecraft.util.math.Box b = target.getBoundingBox();
+                double cx = net.minecraft.util.math.MathHelper.clamp(eye.x, b.minX, b.maxX);
+                double cy = net.minecraft.util.math.MathHelper.clamp(eye.y, b.minY, b.maxY);
+                double cz = net.minecraft.util.math.MathHelper.clamp(eye.z, b.minZ, b.maxZ);
+                gg.pk.client.hud.Combat.onHit(System.currentTimeMillis(), eye.distanceTo(new net.minecraft.util.math.Vec3d(cx, cy, cz)));
+            }
+            return net.minecraft.util.ActionResult.PASS;
+        });
         net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> gg.pk.client.hud.PkHud.render(ctx));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             gg.pk.client.hud.PkHud.tick(client);
+            if (client.player != null) gg.pk.client.hud.Combat.tickHurt(client.player.hurtTime);
             while (hudEditorKey.wasPressed()) {
                 if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.HudEditorScreen(null));
             }

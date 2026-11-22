@@ -39,9 +39,31 @@ public final class PkTheme {
 
     private static boolean sync() { return PkConfig.get().syncThemeWithLauncher; }
 
+    /** The current pixel theme, when menus should take its colours (PK Red and World keep the launcher look). */
+    private static ThemeBackground.Theme preview;
+
+    /** The Theme Store shows a theme's colours while you look at it; null puts the saved theme back. */
+    public static void setPreview(ThemeBackground.Theme t) { preview = t; }
+
+    private static ThemeBackground.Theme themed() {
+        if (!PkConfig.get().themeColours) return null;
+        ThemeBackground.Theme t = preview != null ? preview : ThemeBackground.current();
+        return t == ThemeBackground.Theme.PK_RED || t == ThemeBackground.Theme.WORLD ? null : t;
+    }
+
+    /** The accent without the pixel theme's colour: the PK Red band always paints in this. */
+    public static int baseAccent() {
+        Integer c = Colors.parseHex(PkConfig.get().customAccent);
+        if (c != null) return c;
+        if (sync() && launcherAccent != null) return launcherAccent;
+        return PK_RED;
+    }
+
     public static int accent() {
         Integer c = Colors.parseHex(PkConfig.get().customAccent);
         if (c != null) return c;
+        ThemeBackground.Theme t = themed();
+        if (t != null) return t.accent;
         if (sync() && launcherAccent != null) return launcherAccent;
         return PK_RED;
     }
@@ -49,13 +71,15 @@ public final class PkTheme {
     public static int background() {
         Integer c = Colors.parseHex(PkConfig.get().customBackground);
         if (c != null) return c;
+        ThemeBackground.Theme t = themed();
+        if (t != null) return t.background;
         if (sync() && launcherBackground != null) return launcherBackground;
         return GRAPHITE;
     }
 
     /** Panels: a step lighter than the background. */
     public static int panel() {
-        if (Colors.parseHex(PkConfig.get().customBackground) == null && sync() && launcherPanel != null) return launcherPanel;
+        if (Colors.parseHex(PkConfig.get().customBackground) == null && themed() == null && sync() && launcherPanel != null) return launcherPanel;
         if (background() == GRAPHITE) return 0xFF1C1E22;   // --bg2
         return Colors.lighten(background(), 10);
     }

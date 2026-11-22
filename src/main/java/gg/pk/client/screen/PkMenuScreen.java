@@ -92,6 +92,8 @@ public class PkMenuScreen extends Screen {
             new Entry("Install Iris shaders", "shaders iris sodium", Page.SHADERS),
             new Entry("Install voice chat", "voice mic simple voice chat proximity", Page.VOICE),
             new Entry("Open resource packs", "texture pack resource", Page.PACKS),
+            new Entry("Theme Store", "theme store background retro arcade ocean desert snow halloween sakura end nether", Page.SETTINGS),
+            new Entry("Crosshair editor", "crosshair aim dot circle colour hit colour block outline", Page.PVP),
             new Entry("Lobby cards", "lobby widgets title edit cards", Page.SETTINGS)
     );
 
@@ -338,6 +340,12 @@ public class PkMenuScreen extends Screen {
         toggle("Biome", "The biome you're standing in", () -> PkConfig.get().hudBiome, v -> PkConfig.get().hudBiome = v);
         toggle("Memory", "How much memory the game uses", () -> PkConfig.get().hudMemory, v -> PkConfig.get().hudMemory = v);
         toggle("Server address", "On servers only", () -> PkConfig.get().hudServer, v -> PkConfig.get().hudServer = v);
+        section("Top centre");
+        toggle("Direction bar", "A compass strip with N E S W and exact degrees", () -> PkConfig.get().hudCompass, v -> PkConfig.get().hudCompass = v);
+        section("Fights");
+        toggle("Combo counter", "Hits in a row; ends when you get hit", () -> PkConfig.get().hudCombo, v -> PkConfig.get().hudCombo = v);
+        toggle("Reach display", "How far your last hit was. Display only", () -> PkConfig.get().hudReach, v -> PkConfig.get().hudReach = v);
+        toggle("Item counter", "Arrows and totems in your inventory", () -> PkConfig.get().hudItems, v -> PkConfig.get().hudItems = v);
         section("Right side");
         toggle("Potion effects", "With time left; replaces the vanilla icons", () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v);
         toggle("Armor and held item", "Durability left", () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v);
@@ -366,7 +374,9 @@ public class PkMenuScreen extends Screen {
         }).icon(Icons.KEYBOARD), 24);
         widget(new gg.pk.client.ui.PkSlider(0, 0, 0, 0, "Key sound volume", 0, 100, () -> PkConfig.get().keySoundVolume,
                 v -> { PkConfig.get().keySoundVolume = v; PkConfig.save(); }, v -> v + "%"), 24);
-        label("Combo counter and a crosshair editor come next.");
+        section("Aim");
+        widget(new PkButton(0, 0, 0, 0, "Crosshair, hit colour and block outline", PkButton.Style.PRIMARY,
+                () -> client.setScreen(new CrosshairScreen(this))).icon(Icons.PVP), 24);
     }
 
     private void comingLater(Page p, String what, String version) {
@@ -982,7 +992,7 @@ public class PkMenuScreen extends Screen {
         if (client.world == null) label("Join a world to see the filter.");
         else if (ColorFilterRenderer.isActive()) label("Filter on.", PkTheme.text());
         section("Coming next");
-        label("Motion blur, zoom, fullbright, crosshair editor and particle controls arrive in the next updates.");
+        label("Motion blur and particle controls arrive in the next updates. Zoom and Fullbright are on the Mods tab.");
     }
 
     private void buildPerformance() {
@@ -1034,6 +1044,8 @@ public class PkMenuScreen extends Screen {
     /** Theme picker: live previews of every animated pixel background. */
     private void themePicker() {
         section("Menu theme");
+        buttonsRow(new PkButton(0, 0, 0, 0, "Open Theme Store", PkButton.Style.PRIMARY, () -> client.setScreen(new ThemeStoreScreen(this))).icon(Icons.VISUALS));
+        toggle("Menu colours follow the theme", "Buttons and panels take the theme's colours", () -> PkConfig.get().themeColours, v -> PkConfig.get().themeColours = v);
         ThemeBackground.Theme[] all = ThemeBackground.Theme.values();
         int gap = 6;
         int perRow = cw >= 300 ? 3 : 2;
