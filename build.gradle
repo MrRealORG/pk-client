@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.10.5'
+    id 'fabric-loom' version '1.17.1'
     id 'maven-publish'
 }
 
@@ -9,6 +9,25 @@ group = project.maven_group
 base { archivesName = project.archives_base_name }
 
 repositories { mavenCentral() }
+
+// Version families (see docs/VERSIONS.md): the version-sensitive sources and shader resources
+// live in twin directories, picked by Minecraft version:
+//   java121 + resources-legacy : 1.21.0 / 1.21.1 (pre-1.21.2 API)
+//   java122 + resources-modern : 1.21.2 - 1.21.4 (DefaultFramebufferSet, Fog return)
+//   java125 + resources-modern : 1.21.5 (Set-based post effects, RenderPass consumer)
+//   java128 + resources-modern : 1.21.6+ (2-arg render, fog modifier system)
+//   java129 + resources-modern : 1.21.9 - 1.21.11 and 26.x (new input/skin API era)
+def v = project.minecraft_version
+def legacyMc = v in ['1.21', '1.21.1']
+// 26.x continues the 1.21.9+ input/skin API era, so they share the java129 family
+def newSk = v in ['1.21.9', '1.21.10', '1.21.11'] || v.startsWith('26.')
+def famDir = legacyMc ? 'java121' : (v == '1.21.5' ? 'java125' : (v in ['1.21.2', '1.21.3', '1.21.4'] ? 'java122' : (newSk ? 'java129' : 'java128')))
+def resDir = legacyMc ? 'resources-legacy' : 'resources-modern'
+// the three skin-face files exist in two flavours (old SkinTextures API vs 1.21.9+)
+sourceSets.main.java.srcDirs = newSk ? ['src/main/java', 'src/main/java129'] : ['src/main/java', "src/main/${famDir}", 'src/main/java-skin-old']
+sourceSets.main.resources.srcDirs = ['src/main/resources', "src/main/${resDir}"]
+// the darkness half of Anti-Blind only exists on 1.21.6+ (fog modifier system)
+def extraMixins = (famDir == 'java128' || famDir == 'java129') ? ',\n    "DarknessAntiBlindMixin"' : ''
 
 loom {
     accessWidenerPath = file("src/main/resources/pk-client.accesswidener")
@@ -28,10 +47,14 @@ processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version
     inputs.property "loader_version", project.loader_version
+    inputs.property "extra_mixins", extraMixins
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
                "minecraft_version": project.minecraft_version,
                "loader_version": project.loader_version
+    }
+    filesMatching("pk-client.mixins.json") {
+        expand "extra_mixins": extraMixins
     }
 }
 
