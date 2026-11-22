@@ -4,9 +4,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/loader-Fabric-1B1D21?style=flat-square&labelColor=F2333F" alt="Fabric">
-  <img src="https://img.shields.io/badge/Minecraft-1.21.4-1B1D21?style=flat-square&labelColor=F2333F" alt="Minecraft 1.21.4">
+  <img src="https://img.shields.io/badge/Minecraft-1.21--1.21.11-1B1D21?style=flat-square&labelColor=F2333F" alt="Minecraft 1.21 to 1.21.11">
   <img src="https://img.shields.io/badge/Java-21-1B1D21?style=flat-square&labelColor=F2333F" alt="Java 21">
-  <img src="https://img.shields.io/badge/status-v0.1-1B1D21?style=flat-square&labelColor=F2333F" alt="status">
+  <img src="https://img.shields.io/badge/status-v0.5.1-1B1D21?style=flat-square&labelColor=F2333F" alt="status">
 </p>
 
 <p align="center">
@@ -17,14 +17,11 @@
 
 ---
 
-> **OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.**
-> This applies to every person and agent working on PK Client or PK Launcher.
-
 ## Download
 
-**[Download the newest PK Client jar (Minecraft 1.21.4, Fabric)](https://github.com/MrRealORG/pk-client/raw/main/download/pk-client-latest-mc1.21.4.jar)**
+**[Download PK Client 0.5.1 all-in-one (12 jars: Minecraft 1.21 - 1.21.11 + full source)](https://gofile.io/d/yy1Y8oEa)**
 
-Put it in your `mods` folder with [Fabric API](https://modrinth.com/mod/fabric-api) (Fabric Loader 0.16.14 or newer). This link is updated with every build.
+Drop the jar that matches your Minecraft version into your `mods` folder with [Fabric API](https://modrinth.com/mod/fabric-api) (Fabric Loader 0.16+, Java 21). The zip also has the complete source and `tools/build-multi.sh`. On 1.21/1.21.1, remove TLauncher's `tl_skin_cape_*.jar` first - it declares itself incompatible with entityculling/notenoughanimations/skinlayers3d and Fabric refuses to start while both are installed.
 
 ## Screenshots
 
@@ -82,14 +79,12 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
 | Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
 | PK Coins in the lobby and PK Menu (from PK Launcher) | Done, needs the launcher side |
-| Discover: in-game mods, shaders, resource packs from Modrinth | Planned (v0.2) |
-| Ultra FPS Boost presets, FPS target mode, benchmark | Planned (v0.2) |
-| Motion blur | Planned (v0.2) |
-| Skin changer when started from PK Launcher: the same Skins page (Upload, library, drag-and-drop a PNG) hands the skin to PK Launcher, which applies it with the official Minecraft Services API and keeps its own skin list in sync; without the launcher the page uploads directly as before | Built (v0.2), unit-tested; needs PK Launcher `feat/pk-client-bridge`; not yet tried against a real account |
-| Account changer through PK Launcher: list saved accounts, switch, launcher offers a restart | Built (v0.2), unit-tested; same as above |
-| Profile (name, UUID, skin, cape) from PK Launcher, "PK Client connected" in the launcher | Built (v0.2) |
-| Hotwire live mod switching | Planned (v0.3) |
-| HUD editor, PvP suite, quality-of-life | Planned (v0.4) |
+| Ultra FPS Boost presets (FPS Boost, Ultra FPS, restore), FPS target slider, 30 second benchmark with real measured lows | Done |
+| Motion blur (camera streaks while you turn, Reduce motion turns it off) | Done |
+| PK Menu hotbar: the website's slot navigation, press 1-9 and 0 or click a slot | Done |
+| Account changer through PK Launcher (bridge protocol 1) | Done |
+| 12 Minecraft versions: 1.21 - 1.21.11, one jar each (26.x waits on Yarn mappings) | Done |
+| PvP suite extras and quality-of-life | Planned (v0.4) |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
 The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).
@@ -97,7 +92,7 @@ The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).
 ## Install
 
 PK Launcher installs the right PK Client build for your instance automatically.
-To install by hand: drop `pk-client-<version>-mc1.21.4.jar` and [Fabric API](https://modrinth.com/mod/fabric-api)
+To install by hand: drop `pk-client-<version>-mc<your-version>.jar` and [Fabric API](https://modrinth.com/mod/fabric-api)
 into your `mods` folder (Fabric Loader 0.16 or newer, Java 21).
 
 | Key | Action |
@@ -115,27 +110,22 @@ party voice that works on any server is planned once the PK voice relay exists.
 ## Building
 
 ```bash
-./gradlew build          # jar in build/libs
-./gradlew test           # unit tests
-./gradlew runClient      # start a dev client
+./gradlew build                  # jar in build/libs (default target 1.21.4)
+./tools/build-multi.sh           # every supported version, one jar each
+./tools/build-multi.sh 1.21.11   # a single version
+./gradlew test                   # unit tests
 ```
 
-Requires JDK 21. The build targets one Minecraft version at a time (`gradle.properties`); multi-version builds
-come with the 1.21.x port.
+Requires JDK 21. Version-specific code lives in family directories (java121/java122/java125/java128/java129/
+java1299x/java12911/java-legacy-screens + resources-legacy/resources-modern); see `docs/VERSIONS.md` for the
+exact matrix.
 
 ## For PK Launcher: the bridge
 
-PK Launcher starts a loopback-only (`127.0.0.1`) WebSocket and starts the game with
-`-Dpk.bridge.port=<port> -Dpk.bridge.token=<per-launch token>` (or `PK_BRIDGE_PORT` / `PK_BRIDGE_TOKEN`).
-PK Client connects to `ws://127.0.0.1:<port>/pk-client`, says `hello` with protocol version 1, and speaks small
-JSON messages: theme, news, quick join, coins, profile, skin change, account list/switch, game status.
-Microsoft / Minecraft access tokens never go over the bridge: when the launcher is connected, skin changes are done by the launcher.
-Full schema and versioning: [`docs/BRIDGE.md`](docs/BRIDGE.md) (same file in the PK Launcher repo).
-Without the launcher, PK Client still works and the features that need it say "Open PK Launcher to use this."
-
-PK Launcher adds PK Client automatically to Fabric 1.21.x / 1.20.x instances (the player can turn it off) from the
-latest GitHub release of this repo, asset `pk-client-<version>-mc<minecraft>.jar`. Until a release exists the
-launcher says "Coming soon" and accepts a jar you built (`./gradlew build`, then **Add jar** on the instance page).
+PK Launcher starts the game with `-Dpk.bridge.port=<port> -Dpk.bridge.token=<one-time token>`
+(or `PK_BRIDGE_PORT` / `PK_BRIDGE_TOKEN`). PK Client connects to `ws://127.0.0.1:<port>/pk-client` and speaks
+small JSON messages. See [`docs/BRIDGE.md`](docs/BRIDGE.md). Without the launcher, PK Client still works and the
+features that need it say so.
 
 ## Credits and licences
 
