@@ -36,6 +36,8 @@ public final class PkClient implements ClientModInitializer {
 
     public static KeyBinding menuKey;
     public static KeyBinding hudEditorKey;
+    public static KeyBinding waypointsKey;
+    public static KeyBinding waypointAddKey;
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
@@ -60,6 +62,12 @@ public final class PkClient implements ClientModInitializer {
                 "key.pk-client.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.pk-client"));
         gg.pk.client.mods.Freelook.key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.pk-client"));
+        waypointsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.waypoints", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, "key.categories.pk-client"));
+        waypointAddKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.waypoint_add", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.pk-client"));
+        gg.pk.client.mods.Waypoints.load(FabricLoader.getInstance().getConfigDir().resolve("pk-client-waypoints.json"));
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(gg.pk.client.mods.WaypointRender::renderWorld);
         hudEditorKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.hud_editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
@@ -77,9 +85,22 @@ public final class PkClient implements ClientModInitializer {
             }
             return net.minecraft.util.ActionResult.PASS;
         });
-        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> gg.pk.client.hud.PkHud.render(ctx));
+        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> {
+            gg.pk.client.mods.WaypointRender.renderHud(ctx);
+            gg.pk.client.hud.PkHud.render(ctx);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             gg.pk.client.hud.PkHud.tick(client);
+            gg.pk.client.mods.WaypointRender.tick(client);
+            while (waypointsKey.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.WaypointsScreen(null));
+            }
+            while (waypointAddKey.wasPressed()) {
+                if (client.currentScreen == null) {
+                    var w = gg.pk.client.mods.WaypointRender.addHere(null);
+                    client.inGameHud.setOverlayMessage(net.minecraft.text.Text.literal(w != null ? "Waypoint added: " + w.name : "Couldn't add a waypoint here"), false);
+                }
+            }
             if (client.player != null) gg.pk.client.hud.Combat.tickHurt(client.player.hurtTime);
             while (hudEditorKey.wasPressed()) {
                 if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.HudEditorScreen(null));

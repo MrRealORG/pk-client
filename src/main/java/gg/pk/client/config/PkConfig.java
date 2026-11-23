@@ -96,6 +96,20 @@ public final class PkConfig {
     public boolean freelook = true;
     public boolean freelookServers = true;
     public boolean fullbright = false;
+    // Waypoints
+    public boolean waypoints = true;
+    public boolean waypointBeams = true;
+    public boolean waypointLabels = true;
+    /** Mark where you die, so you can find your things. */
+    public boolean deathWaypoint = true;
+    /** Remove the death waypoint when you get back to it. */
+    public boolean deathClear = true;
+    // Chat tweaks
+    public boolean chatTimestamps = false;
+    public boolean chatHour24 = true;
+    public boolean chatStack = true;
+    public boolean chatCopy = true;
+    public boolean chatMention = true;
     /** HUD size in percent of the GUI scale. */
     public int hudScale = 100;
 

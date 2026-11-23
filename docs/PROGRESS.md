@@ -86,3 +86,13 @@ that build.gradle lists are not in the repo. For local 1.21.4 checks, temporaril
 - Freelook (mods/Freelook + FreelookMixin/FreelookEntityMixin): hold Left Alt, camera turns, player does not. Settings: enabled, allowed on servers. Unit test added. Compiles, loads a world with no mixin errors; look-around not yet checked by eye (headless, no input).
 - Sandbox needed `sudo apt-get update` before installing xvfb.
 Next: waypoints + death waypoint, chat tweaks, screenshot gallery, FPS Boost presets, pause menu redesign.
+
+## Session 2026-11-23 09:00
+- Waypoints (mods/Waypoints data + rules, mods/WaypointRender world beam + on-screen marker + death logic, screen/WaypointsScreen): key B opens the list, optional "Add a waypoint here" key (unbound by default). Saved per world/server in config/pk-client-waypoints.json, only shown in the dimension where they were made. Beam uses Minecraft's own beacon beam renderer (AFTER_TRANSLUCENT), labels are projected from the camera matrices so zoom and freelook line up. Death waypoint ("Last death", one per world) is dropped when you die and removed when you walk back within 3 blocks (both can be turned off).
+- Chat tweaks (mixin/ChatHudMixin, ChatScreenMixin, mods/ChatTweaks, screen/ChatTweaksScreen): timestamps (24 h or 12 h), stacked repeats "(x3)", yellow highlight when a line mentions you, right-click a chat line to copy it (without timestamp/counter).
+- screen/ToolScreen: new base for PK tool windows (preview/list left, scrolling settings right).
+- Cards on the Mods grid (Waypoints, Chat Tweaks, both under Utility), entries in PvP page and settings search.
+- Tests: WaypointsChatTest (distance text, names, one death waypoint, projection, JSON round trip, timestamps, repeat counter, copy cleanup, name mentions).
+- Checked in a running 1.21.4 client at 1280x720: waypoint added, marker + distance on screen at the right spot, beam drawn, death waypoint saved after /kill, timestamps, (x2) stacking, right-click copy.
+- NOTE: new code lives in src/main/java and uses Fabric WorldRenderEvents, BeaconBlockEntityRenderer.renderBeam(11 args) and ChatHud internals. Other Minecraft versions in the multi-version build may need a twin file in their family folder (the family folders are still not in the repo).
+Next: screenshot gallery, FPS Boost presets (Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling), pause menu redesign, settings search page, boss bar tweak, nametag tweaks.

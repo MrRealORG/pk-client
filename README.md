@@ -89,7 +89,9 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Account changer through PK Launcher (bridge protocol 1) | Done |
 | 12 Minecraft versions: 1.21 - 1.21.11, one jar each (26.x waits on Yarn mappings) | Done |
 | Freelook (hold Left Alt) | Done (camera only; toggle for servers in config) |
-| Waypoints, chat tweaks, screenshot gallery, pause menu redesign | Planned |
+| Waypoints: beam, on-screen marker, death waypoint, saved per world and server (B) | Done |
+| Chat tweaks: timestamps, stacked repeats, name highlight, right-click to copy | Done |
+| Screenshot gallery, pause menu redesign | Planned |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
 The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).

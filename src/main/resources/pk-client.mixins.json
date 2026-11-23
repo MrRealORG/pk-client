@@ -16,7 +16,9 @@
     "OverlayTextureMixin",
     "WorldRendererMixin",
     "FreelookMixin",
-    "FreelookEntityMixin"
+    "FreelookEntityMixin",
+    "ChatHudMixin",
+    "ChatScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

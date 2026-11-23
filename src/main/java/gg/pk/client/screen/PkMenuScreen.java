@@ -94,6 +94,8 @@ public class PkMenuScreen extends Screen {
             new Entry("Open resource packs", "texture pack resource", Page.PACKS),
             new Entry("Theme Store", "theme store background retro arcade ocean desert snow halloween sakura end nether", Page.SETTINGS),
             new Entry("Crosshair editor", "crosshair aim dot circle colour hit colour block outline", Page.PVP),
+            new Entry("Waypoints", "waypoints death beam marker coordinates", Page.PVP),
+            new Entry("Chat tweaks", "chat timestamps stack copy mention", Page.PVP),
             new Entry("Lobby cards", "lobby widgets title edit cards", Page.SETTINGS)
     );
 
@@ -377,6 +379,11 @@ public class PkMenuScreen extends Screen {
         section("Aim");
         widget(new PkButton(0, 0, 0, 0, "Crosshair, hit colour and block outline", PkButton.Style.PRIMARY,
                 () -> client.setScreen(new CrosshairScreen(this))).icon(Icons.PVP), 24);
+        section("Places and chat");
+        widget(new PkButton(0, 0, 0, 0, "Waypoints and death marker", PkButton.Style.SECONDARY,
+                () -> client.setScreen(new WaypointsScreen(this))).icon(Icons.COMPASS), 24);
+        widget(new PkButton(0, 0, 0, 0, "Chat tweaks", PkButton.Style.SECONDARY,
+                () -> client.setScreen(new ChatTweaksScreen(this))).icon(Icons.FRIENDS), 24);
     }
 
     private void comingLater(Page p, String what, String version) {

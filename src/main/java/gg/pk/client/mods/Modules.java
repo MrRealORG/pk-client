@@ -83,6 +83,11 @@ public final class Modules {
                 () -> mc.options.getSneakToggled().getValue(), v -> { mc.options.getSneakToggled().setValue(v); mc.options.write(); }, PkMenuScreen.Page.PVP));
         l.add(tn("zoom", "Zoom", "Hold C, scroll to adjust", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().zoom, v -> PkConfig.get().zoom = v, null));
         l.add(tn("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().freelook, v -> PkConfig.get().freelook = v, null));
+        l.add(tn("waypoints", "Waypoints", "Beams and markers for your places, and where you died", Category.UTILITY, Icons.COMPASS,
+                () -> PkConfig.get().waypoints, v -> PkConfig.get().waypoints = v, null));
+        l.add(tn("chat", "Chat Tweaks", "Timestamps, stacked repeats, copy a line", Category.UTILITY, Icons.FRIENDS,
+                () -> PkConfig.get().chatTimestamps || PkConfig.get().chatStack || PkConfig.get().chatCopy || PkConfig.get().chatMention,
+                v -> { PkConfig c2 = PkConfig.get(); c2.chatStack = v; c2.chatCopy = v; c2.chatMention = v; c2.chatTimestamps = v && c2.chatTimestamps; }, null));
         l.add(tn("fullbright", "Fullbright", "See in the dark", Category.VISUAL, Icons.BULB, () -> PkConfig.get().fullbright, v -> PkConfig.get().fullbright = v, null));
         l.add(t("filter", "Colour Filter", "Tint the world, not the HUD", Category.VISUAL, Icons.VISUALS,
                 () -> !"none".equals(PkConfig.get().colorFilter), v -> {
