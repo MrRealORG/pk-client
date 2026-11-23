@@ -82,6 +82,7 @@ public final class Modules {
         l.add(t("togglesneak", "Toggle Sneak", "Tap to sneak", Category.PVP, Icons.SNEAK,
                 () -> mc.options.getSneakToggled().getValue(), v -> { mc.options.getSneakToggled().setValue(v); mc.options.write(); }, PkMenuScreen.Page.PVP));
         l.add(tn("zoom", "Zoom", "Hold C, scroll to adjust", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().zoom, v -> PkConfig.get().zoom = v, null));
+        l.add(tn("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().freelook, v -> PkConfig.get().freelook = v, null));
         l.add(tn("fullbright", "Fullbright", "See in the dark", Category.VISUAL, Icons.BULB, () -> PkConfig.get().fullbright, v -> PkConfig.get().fullbright = v, null));
         l.add(t("filter", "Colour Filter", "Tint the world, not the HUD", Category.VISUAL, Icons.VISUALS,
                 () -> !"none".equals(PkConfig.get().colorFilter), v -> {

@@ -58,6 +58,8 @@ public final class PkClient implements ClientModInitializer {
 
         gg.pk.client.mods.Zoom.key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.zoom", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_C, "key.categories.pk-client"));
+        gg.pk.client.mods.Freelook.key = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.freelook", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "key.categories.pk-client"));
         hudEditorKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.hud_editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(

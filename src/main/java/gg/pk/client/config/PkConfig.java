@@ -93,6 +93,8 @@ public final class PkConfig {
     // Mods
     public boolean zoom = true;
     public boolean zoomScroll = true;
+    public boolean freelook = true;
+    public boolean freelookServers = true;
     public boolean fullbright = false;
     /** HUD size in percent of the GUI scale. */
     public int hudScale = 100;

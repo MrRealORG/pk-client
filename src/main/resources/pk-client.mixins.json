@@ -14,7 +14,9 @@
     "KeyboardMixin",
     "OverlayTextureAccessor",
     "OverlayTextureMixin",
-    "WorldRendererMixin"
+    "WorldRendererMixin",
+    "FreelookMixin",
+    "FreelookEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
