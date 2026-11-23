@@ -96,3 +96,7 @@ Next: waypoints + death waypoint, chat tweaks, screenshot gallery, FPS Boost pre
 - Checked in a running 1.21.4 client at 1280x720: waypoint added, marker + distance on screen at the right spot, beam drawn, death waypoint saved after /kill, timestamps, (x2) stacking, right-click copy.
 - NOTE: new code lives in src/main/java and uses Fabric WorldRenderEvents, BeaconBlockEntityRenderer.renderBeam(11 args) and ChatHud internals. Other Minecraft versions in the multi-version build may need a twin file in their family folder (the family folders are still not in the repo).
 Next: screenshot gallery, FPS Boost presets (Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling), pause menu redesign, settings search page, boss bar tweak, nametag tweaks.
+
+## Session 2026-11-23 21:00
+- FPS Boost presets on the Performance page: Light (Sodium + Lithium) and Ultra (adds FerriteCore, ImmediatelyFast, Entity Culling), installed from Modrinth through ModrinthInstaller, turn on after restart. Compiles and tests pass. NOT checked by eye (fresh sandbox, no Xvfb this run).
+Next: screenshot gallery, pause menu redesign, settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.

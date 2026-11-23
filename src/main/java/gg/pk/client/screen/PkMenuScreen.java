@@ -1037,8 +1037,28 @@ public class PkMenuScreen extends Screen {
             statCard(ctx, tr, x, y, half, 46, "Memory", used + " / " + max + " MB");
             statCard(ctx, tr, x + half + 6, y, w - half - 6, 46, "Render distance", client.options.getViewDistance().getValue() + " chunks");
         });
-        label("Ultra FPS Boost presets, FPS target mode and the benchmark arrive in the next update.");
+        section("FPS Boost");
+        label("One click installs the official performance mods from Modrinth. PK checks every file and they turn on after a restart. Results depend on your PC.");
+        buttonsRow(
+                new PkButton(0, 0, 0, 0, "Light: Sodium + Lithium", boostPreset == 1 ? PkButton.Style.PRIMARY : PkButton.Style.SECONDARY, () -> { boostPreset = 1; boostInstall = null; clearAndInit(); }),
+                new PkButton(0, 0, 0, 0, "Ultra: all five", boostPreset == 2 ? PkButton.Style.PRIMARY : PkButton.Style.SECONDARY, () -> { boostPreset = 2; boostInstall = null; clearAndInit(); }));
+        if (boostPreset > 0) {
+            if (boostInstall == null) {
+                boostInstall = new ModrinthInstaller(PkClient.version(), PkClient.mcVersion())
+                        .add("sodium", "sodium", "Sodium", "faster rendering")
+                        .add("lithium", "lithium", "Lithium", "faster game logic");
+                if (boostPreset == 2) {
+                    boostInstall.add("ferrite-core", "ferritecore", "FerriteCore", "less memory")
+                            .add("immediatelyfast", "immediatelyfast", "ImmediatelyFast", "faster HUD and text")
+                            .add("entityculling", "entityculling", "Entity Culling", "skips hidden entities");
+                }
+            }
+            plan(boostInstall, boostPreset == 2 ? "Ultra FPS Boost:" : "Light FPS Boost:", "Install");
+        }
     }
+
+    private static int boostPreset;
+    private static ModrinthInstaller boostInstall;
 
     private void refreshLows() {
         long now = System.currentTimeMillis();
