@@ -83,6 +83,6 @@ Loom 1.17.1, which needs Gradle 9.5, but the wrapper is Gradle 8.14.3, and the s
 that build.gradle lists are not in the repo. For local 1.21.4 checks, temporarily use Loom 1.10.5 (do not commit it).
 
 ## Session 2026-11-23 06:00
-- Freelook (mods/Freelook + FreelookMixin/FreelookEntityMixin): hold Left Alt, camera turns, player does not. Settings: enabled, allowed on servers. Unit test added. Compiles, client starts with no mixin errors; look-around not yet checked by eye (headless, no input).
+- Freelook (mods/Freelook + FreelookMixin/FreelookEntityMixin): hold Left Alt, camera turns, player does not. Settings: enabled, allowed on servers. Unit test added. Compiles, loads a world with no mixin errors; look-around not yet checked by eye (headless, no input).
 - Sandbox needed `sudo apt-get update` before installing xvfb.
 Next: waypoints + death waypoint, chat tweaks, screenshot gallery, FPS Boost presets, pause menu redesign.

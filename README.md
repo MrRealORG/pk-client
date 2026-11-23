@@ -88,7 +88,8 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | PK Menu hotbar: the website's slot navigation, press 1-9 and 0 or click a slot | Done |
 | Account changer through PK Launcher (bridge protocol 1) | Done |
 | 12 Minecraft versions: 1.21 - 1.21.11, one jar each (26.x waits on Yarn mappings) | Done |
-| Freelook, waypoints, chat tweaks, screenshot gallery, pause menu redesign | Planned (v0.4) |
+| Freelook (hold Left Alt) | Done (camera only; toggle for servers in config) |
+| Waypoints, chat tweaks, screenshot gallery, pause menu redesign | Planned |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
 The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).
