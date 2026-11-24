@@ -97,6 +97,7 @@ public final class PkConfig {
     public boolean freelookServers = true;
     public boolean fullbright = false;
     // Waypoints
+    public boolean screenshotGallery = true;
     public boolean waypoints = true;
     public boolean waypointBeams = true;
     public boolean waypointLabels = true;

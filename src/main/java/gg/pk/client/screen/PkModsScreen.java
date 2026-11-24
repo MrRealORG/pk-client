@@ -251,13 +251,14 @@ public class PkModsScreen extends Screen {
             else if (wasRunning) { wasRunning = false; }
         }
 
-        private boolean hasOptions() { return m.options() != null || m.id().equals("themes") || m.id().equals("crosshair") || m.id().equals("waypoints") || m.id().equals("chat"); }
+        private boolean hasOptions() { return m.options() != null || m.id().equals("themes") || m.id().equals("crosshair") || m.id().equals("waypoints") || m.id().equals("chat") || m.id().equals("screenshots"); }
 
         private void openOptions() {
             switch (m.id()) {
                 case "themes" -> client.setScreen(new ThemeStoreScreen(parent));
                 case "crosshair" -> client.setScreen(new CrosshairScreen(PkModsScreen.this));
                 case "waypoints" -> client.setScreen(new WaypointsScreen(PkModsScreen.this));
+                case "screenshots" -> client.setScreen(new ScreenshotsScreen(PkModsScreen.this));
                 case "chat" -> client.setScreen(new ChatTweaksScreen(PkModsScreen.this));
                 default -> client.setScreen(new PkMenuScreen(PkModsScreen.this, m.options()));
             }

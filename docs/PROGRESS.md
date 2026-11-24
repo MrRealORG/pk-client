@@ -100,3 +100,7 @@ Next: screenshot gallery, FPS Boost presets (Sodium, Lithium, FerriteCore, Immed
 ## Session 2026-11-23 21:00
 - FPS Boost presets on the Performance page: Light (Sodium + Lithium) and Ultra (adds FerriteCore, ImmediatelyFast, Entity Culling), installed from Modrinth through ModrinthInstaller, turn on after restart. Compiles and tests pass. NOT checked by eye (fresh sandbox, no Xvfb this run).
 Next: screenshot gallery, pause menu redesign, settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.
+
+## Session 2026-11-24 06:00
+- Screenshot gallery (screen/ScreenshotsScreen): newest first list, preview with size, Open folder, Delete. Card under Utility on the Mods grid and button on the PvP page. Unit test for the file list. Compiles, tests pass. NOT checked by eye (no Xvfb this run).
+Next: pause menu redesign, settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.

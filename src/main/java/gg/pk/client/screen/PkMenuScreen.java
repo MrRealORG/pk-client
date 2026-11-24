@@ -384,6 +384,8 @@ public class PkMenuScreen extends Screen {
                 () -> client.setScreen(new WaypointsScreen(this))).icon(Icons.COMPASS), 24);
         widget(new PkButton(0, 0, 0, 0, "Chat tweaks", PkButton.Style.SECONDARY,
                 () -> client.setScreen(new ChatTweaksScreen(this))).icon(Icons.FRIENDS), 24);
+        widget(new PkButton(0, 0, 0, 0, "Screenshots", PkButton.Style.SECONDARY,
+                () -> client.setScreen(new ScreenshotsScreen(this))).icon(Icons.SEARCH), 24);
     }
 
     private void comingLater(Page p, String what, String version) {

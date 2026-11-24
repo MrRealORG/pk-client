@@ -85,6 +85,8 @@ public final class Modules {
         l.add(tn("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().freelook, v -> PkConfig.get().freelook = v, null));
         l.add(tn("waypoints", "Waypoints", "Beams and markers for your places, and where you died", Category.UTILITY, Icons.COMPASS,
                 () -> PkConfig.get().waypoints, v -> PkConfig.get().waypoints = v, null));
+        l.add(tn("screenshots", "Screenshots", "Browse, open and delete your screenshots", Category.UTILITY, Icons.SEARCH,
+                () -> PkConfig.get().screenshotGallery, v -> PkConfig.get().screenshotGallery = v, null));
         l.add(tn("chat", "Chat Tweaks", "Timestamps, stacked repeats, copy a line", Category.UTILITY, Icons.FRIENDS,
                 () -> PkConfig.get().chatTimestamps || PkConfig.get().chatStack || PkConfig.get().chatCopy || PkConfig.get().chatMention,
                 v -> { PkConfig c2 = PkConfig.get(); c2.chatStack = v; c2.chatCopy = v; c2.chatMention = v; c2.chatTimestamps = v && c2.chatTimestamps; }, null));
