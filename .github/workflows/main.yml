@@ -20,8 +20,13 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Gradle cache
+      # fabric-loom 1.17.1 requires Gradle 9.5+ but the repo wrapper pins 8.14.3,
+      # so ./gradlew fails with "No matching variant ... plugin-api-version 9.5.0".
+      # Install Gradle 9.6.1 here and build with it instead of the wrapper.
+      - name: Set up Gradle 9.6.1 (fabric-loom 1.17.1 needs Gradle 9.5+)
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.1'
 
       - name: Show build target
         run: grep -E '^(minecraft_version|mod_version)=' gradle.properties
@@ -30,8 +35,8 @@ jobs:
       - name: Clean local-only JDK settings (CI copy only)
         run: sed -i '/^org.gradle.java.installations.paths=/d;/^org.gradle.java.installations.auto-detect=/d;/^org.gradle.java.installations.auto-download=/d' gradle.properties
 
-      - name: Build
-        run: ./gradlew build
+      - name: Build with Gradle 9.6.1
+        run: gradle build
 
       - name: List produced jars
         run: ls -la build/libs/
