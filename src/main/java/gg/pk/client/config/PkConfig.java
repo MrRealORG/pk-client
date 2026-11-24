@@ -23,6 +23,7 @@ public final class PkConfig {
     // Screens
     public boolean classicLoadingScreen = false;
     public boolean classicTitleScreen = false;
+    public boolean classicPauseScreen = false;
     // Look and feel
     public boolean reduceMotion = false;
     public boolean syncThemeWithLauncher = true;

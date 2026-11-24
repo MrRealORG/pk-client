@@ -1119,6 +1119,7 @@ public class PkMenuScreen extends Screen {
         themePicker();
         section("Screens");
         toggle("Classic Mojang loading screen", "Use Mojang's red loading screen", () -> PkConfig.get().classicLoadingScreen, v -> PkConfig.get().classicLoadingScreen = v);
+        toggle("Classic pause menu", "Use the vanilla pause menu instead of the PK one", () -> PkConfig.get().classicPauseScreen, v -> PkConfig.get().classicPauseScreen = v);
         toggle("Classic title screen", "Use the vanilla title screen instead of the PK lobby", () -> PkConfig.get().classicTitleScreen, v -> PkConfig.get().classicTitleScreen = v);
         section("Look and feel");
         toggle("Reduce motion", "Turn off animations", () -> PkConfig.get().reduceMotion, v -> PkConfig.get().reduceMotion = v);

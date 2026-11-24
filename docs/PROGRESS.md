@@ -104,3 +104,7 @@ Next: screenshot gallery, pause menu redesign, settings search page, boss bar + 
 ## Session 2026-11-24 06:00
 - Screenshot gallery (screen/ScreenshotsScreen): newest first list, preview with size, Open folder, Delete. Card under Utility on the Mods grid and button on the PvP page. Unit test for the file list. Compiles, tests pass. NOT checked by eye (no Xvfb this run).
 Next: pause menu redesign, settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.
+
+## Session 2026-11-24 18:00
+- PK pause menu (screen/PkPauseScreen): dimmed game, Back to game, Options, Advancements, Statistics, Open to LAN, PK Menu, Save and quit/Disconnect, plus a tools column (Waypoints, Screenshots, Chat tweaks, HUD editor). Swapped in through MinecraftClientMixin; "Classic pause menu" toggle in settings. Save/quit uses vanilla's own disconnect through GameMenuInvoker. Checked in a running 1.21.4 client at 1280x720 (auto GUI scale); layout shrinks to fit. Unit test for layout width.
+Next: settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.

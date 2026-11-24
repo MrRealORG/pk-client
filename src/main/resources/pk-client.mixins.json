@@ -18,7 +18,8 @@
     "FreelookMixin",
     "FreelookEntityMixin",
     "ChatHudMixin",
-    "ChatScreenMixin"
+    "ChatScreenMixin",
+    "GameMenuInvoker"
   ],
   "injectors": {
     "defaultRequire": 1

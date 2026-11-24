@@ -22,6 +22,10 @@ public abstract class MinecraftClientMixin {
             PkTitleScreen.refreshWorlds();
             return new PkTitleScreen();
         }
+        if (screen != null && screen.getClass() == net.minecraft.client.gui.screen.GameMenuScreen.class
+                && ((net.minecraft.client.gui.screen.GameMenuScreen) screen).shouldShowMenu() && !PkConfig.get().classicPauseScreen) {
+            return new gg.pk.client.screen.PkPauseScreen();
+        }
         return screen;
     }
 
