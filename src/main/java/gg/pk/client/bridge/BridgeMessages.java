@@ -49,6 +49,18 @@ public final class BridgeMessages {
     /** Skin the launcher shows for the active account: PNG bytes (64x64 or 64x32), arm model and name. */
     public record Skin(byte[] png, boolean slim, String name) {}
 
+    /** One person in the launcher party (PK Party voice runs in PK Launcher; this is only for the overlay). */
+    public record PartyMember(String name, boolean host, boolean me, boolean speaking, String mic, boolean deafened, boolean screen) {}
+    public record PartyChat(String name, String body, long ts) {}
+    /** party.state: who is in the party, who talks, your own voice state and which overlay parts to show. */
+    public record PartyState(boolean inParty, int size, List<PartyMember> members, boolean inVoice, boolean muted,
+                             boolean deafened, String mode, List<PartyChat> chat, boolean showParty, boolean showChat) {
+        public static final PartyState NONE = new PartyState(false, 0, List.of(), false, false, false, "open", List.of(), true, true);
+    }
+    /** Voice actions PK Launcher accepts from the game (docs/BRIDGE.md §4). */
+    public static final java.util.Set<String> VOICE_ACTIONS = java.util.Set.of("mute", "unmute", "toggle_mute", "deafen", "undeafen",
+            "toggle_deafen", "ptt_down", "ptt_up", "mode_ptt", "mode_open");
+
     /** Returns the message type, or null when the text isn't a JSON object with a string "type". */
     public static JsonObject parse(String raw) {
         try {
@@ -227,11 +239,71 @@ public final class BridgeMessages {
     }
 
     public static JsonObject gameStatus(String server, int fps, String screen) {
+        return gameStatus(server, fps, screen, -1);
+    }
+
+    /** {@code ping} = round trip to the server in ms from the tab list, or -1 when unknown (singleplayer, menus). */
+    public static JsonObject gameStatus(String server, int fps, String screen, int ping) {
         JsonObject o = simple("game.status");
         if (server != null && !server.isBlank()) o.addProperty("server", limit(server, 255));
         if (fps >= 0) o.addProperty("fps", fps);
         if (screen != null) o.addProperty("screen", limit(screen, 32));
+        if (ping >= 0) o.addProperty("ping", Math.min(ping, 60_000));
         return o;
+    }
+
+    /** voice.control, or null for an action the launcher doesn't know. */
+    public static JsonObject voiceControl(String action) {
+        if (action == null || !VOICE_ACTIONS.contains(action)) return null;
+        JsonObject o = simple("voice.control");
+        o.addProperty("action", action);
+        return o;
+    }
+
+    /** party.chat, or null when empty / longer than 500 characters. */
+    public static JsonObject partyChat(String body) {
+        if (body == null) return null;
+        String b = body.strip();
+        if (b.isEmpty() || b.codePointCount(0, b.length()) > 500) return null;
+        JsonObject o = simple("party.chat");
+        o.addProperty("body", b);
+        return o;
+    }
+
+    public static PartyState party(JsonObject o) {
+        if (o == null || !bool(o, "inParty")) {
+            JsonObject ov = o == null ? null : obj(o, "overlay");
+            return new PartyState(false, 0, List.of(), false, false, false, "open", List.of(),
+                    ov == null || !ov.has("party") || bool(ov, "party"), ov == null || !ov.has("chat") || bool(ov, "chat"));
+        }
+        List<PartyMember> members = new ArrayList<>();
+        JsonArray ms = arr(o, "members");
+        if (ms != null) for (JsonElement e : ms) {
+            if (!e.isJsonObject() || members.size() >= 5) continue;
+            JsonObject m = e.getAsJsonObject();
+            String name = str(m, "name");
+            if (name == null || name.isBlank()) continue;
+            String mic = str(m, "mic");
+            if (!"on".equals(mic) && !"muted".equals(mic)) mic = "off";
+            members.add(new PartyMember(limit(name, 32), bool(m, "host"), bool(m, "me"), bool(m, "speaking"), mic, bool(m, "deafened"), bool(m, "screen")));
+        }
+        List<PartyChat> chat = new ArrayList<>();
+        JsonArray cs = arr(o, "chat");
+        if (cs != null) for (JsonElement e : cs) {
+            if (!e.isJsonObject()) continue;
+            JsonObject c = e.getAsJsonObject();
+            String n = str(c, "name"), b = str(c, "body");
+            if (n == null || b == null) continue;
+            long ts = c.has("ts") && c.get("ts").isJsonPrimitive() && c.get("ts").getAsJsonPrimitive().isNumber() ? c.get("ts").getAsLong() : 0L;
+            chat.add(new PartyChat(limit(n, 32), limit(b, 500), ts));
+        }
+        if (chat.size() > 5) chat = new ArrayList<>(chat.subList(chat.size() - 5, chat.size()));
+        JsonObject you = obj(o, "you");
+        JsonObject ov = obj(o, "overlay");
+        String mode = you != null && "ptt".equals(str(you, "mode")) ? "ptt" : "open";
+        return new PartyState(true, members.size(), Collections.unmodifiableList(members), bool(you, "inVoice"), bool(you, "muted"),
+                bool(you, "deafened"), mode, Collections.unmodifiableList(chat),
+                ov == null || !ov.has("party") || bool(ov, "party"), ov == null || !ov.has("chat") || bool(ov, "chat"));
     }
 
     /** Returns null when the PNG is a 64×64 or 64×32 skin the launcher accepts, else plain words why not. */
