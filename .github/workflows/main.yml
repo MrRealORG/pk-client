@@ -48,6 +48,14 @@ jobs:
               tail -n 100 build-output.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            diagnostics=$(grep -E '(^e: |error:|^FAILURE:|^[[:space:]]*\* What went wrong:|^[[:space:]]*Execution failed for task|^[[:space:]]*> (Compilation failed|Could not|No matching)|^[[:space:]]*Caused by:|^Could not (find|resolve)|^No matching variant|^> Task .* FAILED)' build-output.log | tail -n 25 || true)
+            if [ -n "$diagnostics" ]; then
+              while IFS= read -r line; do
+                line=${line//'%'/'%25'}
+                line=${line//$'\r'/'%0D'}
+                printf '::error title=Gradle diagnostic::%s\n' "${line:0:1000}"
+              done <<< "$diagnostics"
+            fi
             echo '::error title=Gradle build failed::See the job summary for the final Gradle diagnostics.'
           fi
           exit "$build_status"
