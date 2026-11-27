@@ -567,7 +567,7 @@ public class PkMenuScreen extends Screen {
             if (!party.chat().isEmpty()) {
                 section("Recent party chat");
                 for (var line : party.chat().subList(Math.max(0, party.chat().size() - 3), party.chat().size())) {
-                    label("[PARTY] " + line.name() + ": " + line.body(), true);
+                    label("[PARTY] " + line.name() + ": " + line.body(), PkTheme.text());
                 }
             }
         }
@@ -577,7 +577,7 @@ public class PkMenuScreen extends Screen {
             buttonsRow(new PkButton(0, 0, 0, 0, "Party chat", PkButton.Style.SECONDARY,
                     () -> client.setScreen(new PartyScreen(this, true))).icon(Icons.FRIENDS));
         }
-        label("M mute · N deafen · V push to talk (hold) · P party panel · Y party chat", true);
+        label("M mute · N deafen · V push to talk (hold) · P party panel · Y party chat", PkTheme.muted());
     }
 
     /** Plan view: the steps in plain words, live progress, one button. */
