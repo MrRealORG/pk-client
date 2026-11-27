@@ -49,6 +49,8 @@ public final class PkBridge {
         /** Result of {@link #switchAccount}. The game keeps its session; the launcher asks to relaunch. */
         default void onAccountSwitched(BridgeMessages.Result result) {}
         default void onError(BridgeMessages.ErrorMsg error) {}
+        /** PK Party state from the launcher (voice runs in the launcher; this feeds the in-game overlay). */
+        default void onParty(BridgeMessages.PartyState party) {}
     }
 
     private final Executor gameThread;
@@ -190,7 +192,27 @@ public final class PkBridge {
     }
 
     public void sendGameStatus(String server, int fps, String screen) {
-        if (hasFeature("game.status")) send(BridgeMessages.gameStatus(server, fps, screen));
+        sendGameStatus(server, fps, screen, -1);
+    }
+
+    public void sendGameStatus(String server, int fps, String screen, int ping) {
+        if (hasFeature("game.status")) send(BridgeMessages.gameStatus(server, fps, screen, ping));
+    }
+
+    /** Mute / deafen / push-to-talk for the launcher's party voice. False when the launcher can't take it. */
+    public boolean voiceControl(String action) {
+        JsonObject m = BridgeMessages.voiceControl(action);
+        if (m == null || !hasFeature("voice.control")) return false;
+        send(m);
+        return true;
+    }
+
+    /** Sends a party chat line through the launcher. False when it can't. */
+    public boolean partyChat(String body) {
+        JsonObject m = BridgeMessages.partyChat(body);
+        if (m == null || !hasFeature("party.chat")) return false;
+        send(m);
+        return true;
     }
 
     public void close() {
@@ -241,6 +263,7 @@ public final class PkBridge {
                 hello = h;
                 if (h.has("profile")) send(simple("profile.get"));
                 if (h.has("account.list")) send(simple("account.list"));
+                if (h.has("party")) send(simple("party.get"));
                 gameThread.execute(() -> listener.onHello(h));
             }
             case "profile" -> {
@@ -259,6 +282,10 @@ public final class PkBridge {
                 BridgeMessages.Result r = BridgeMessages.result(o);
                 if (r.ok()) send(simple("account.list"));
                 gameThread.execute(() -> listener.onAccountSwitched(r));
+            }
+            case "party.state" -> {
+                BridgeMessages.PartyState p = BridgeMessages.party(o);
+                gameThread.execute(() -> listener.onParty(p));
             }
             case "error" -> {
                 BridgeMessages.ErrorMsg e = BridgeMessages.error(o);
