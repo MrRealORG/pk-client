@@ -5,8 +5,8 @@
 > (github.com/MrRealORG/pk-client, the `theseus::pk_bridge` module, the `pk-bridge`
 > Tauri plugin, `apps/pk-launcher-ui/src/features/pk-client.js`, and this document).
 
-This file is identical in both repos (`PK-Launcher/docs/BRIDGE.md` and `pk-client/docs/BRIDGE.md`).
-Change both together.
+This file is intended to stay identical in both repos (`PK-Launcher/docs/BRIDGE.md` and `pk-client/docs/BRIDGE.md`).
+This branch updates the PK Client copy; mirror the additions in PK-Launcher before shipping the matching launcher change.
 
 **Protocol version: 1** (minimum accepted: 1).
 
@@ -69,7 +69,10 @@ sides**, so either side can be newer. Errors use:
 | `skin.apply` | `id`, `png` (base64 or `data:image/png;base64,…`, 64×64 or 64×32, ≤ 256 KiB), `slim` | `skin.apply.result`; on success every game also gets `skin.changed` |
 | `account.list` | — | `account.list` |
 | `account.switch` | `id`, `uuid` (a saved launcher account) | `account.switch.result` |
-| `game.status` | `server`, `fps`, `screen` (all optional) | none (shown in the launcher) |
+| `game.status` | `server`, `fps`, `screen`, `ping` (all optional; ping is the real tab-list latency) | none (shown in the launcher) |
+| `party.get` | — | latest `party.state` snapshot, when `party` is offered |
+| `voice.control` | `action`: `mute`, `unmute`, `toggle_mute`, `deafen`, `undeafen`, `toggle_deafen`, `ptt_down`, `ptt_up`, `mode_ptt`, or `mode_open` | launcher updates and pushes `party.state`; voice audio stays in launcher |
+| `party.chat` | `body` (1–500 characters after trimming) | launcher pushes a fresh `party.state` with the chat line |
 | `ping` | `id` | `pong` |
 
 ## 5. Launcher → client
@@ -81,6 +84,7 @@ sides**, so either side can be newer. Errors use:
 | `news.list` | `items: [{title, date}]` (≤ 10) |
 | `quickjoin.list` | `servers: [{name, address}]` (≤ 8) |
 | `coins` / `coins.changed` | `balance` (whole number ≥ 0) |
+| `party.state` | Full latest snapshot: `inParty`, `size`, `max`, `members: [{name, host, me, speaking, mic, deafened, screen}]`, `you: {inVoice, muted, deafened, mode}`, `chat: [{name, body, ts}]`, and `overlay: {fps, ping, party, chat, corner}`. Member `mic` is `on`, `muted`, or `off`; `you.mode` is `open` or `ptt`. Chat `ts` is Unix milliseconds. |
 | `profile` | `name`, `uuid` (undashed), `accountType`, `online`, `skinUrl`, `slim`, `capeUrl`, `capes: [{id, name, url, active}]` — **no tokens** |
 | `skin` / `skin.changed` | `png` (base64), `slim`, `name` |
 | `skin.apply.result` | `id`, `ok`, `message`, `code` (on failure) |
@@ -90,8 +94,9 @@ sides**, so either side can be newer. Errors use:
 | `error` | `id`, `for`, `code`, `message` |
 
 `features` in `hello.ok` (protocol 1): `profile`, `skin.get`, `skin.apply`, `account.list`,
-`account.switch`, `theme`, `news`, `quickjoin`, `coins`, `game.status`. PK Client hides menu items
-whose feature is missing (older launcher).
+`account.switch`, `theme`, `news`, `quickjoin`, `coins`, `game.status`, `party`, `voice.control`,
+`party.chat`. PK Client checks features before sending launcher-only requests; a launcher that omits a
+feature leaves the corresponding controls unavailable.
 
 Error codes: `bad_token`, `old_client`, `too_big`, `bad_base64`, `not_png`, `missing_png`,
 `bad_size`, `bad_uuid`, `no_account`, `not_microsoft`, `unknown_account`, `skin_failed`,
@@ -117,8 +122,18 @@ Error codes: `bad_token`, `old_client`, `too_big`, `bad_base64`, `not_png`, `mis
    "Restart the game now to play as X?" and relaunches with the new account if the player agrees.
 4. Only accounts already saved in PK Launcher can be picked; PK Launcher's account rules apply.
 
+**Party overlay, voice controls and chat**
+1. After `hello.ok` advertises `party`, PK Client requests `party.get`; the launcher returns a complete
+   `party.state` snapshot and pushes a new snapshot whenever members, voice state or chat change.
+2. PK Client caches the immutable snapshot on the game thread and renders the party HUD / panel from
+   that cache. It never opens a voice socket and never sends chat to the Minecraft server.
+3. M/N and the party panel buttons send `voice.control`; V sends `ptt_down`/`ptt_up` only while the
+   launcher says the player's mode is `ptt`. Losing focus or opening a screen always releases PTT.
+4. Y opens the dedicated party-only chat field. `party.chat` is relayed by the launcher, then the
+   updated `party.state` appears in the HUD and panel.
+
 **Status**
-The launcher shows **"PK Client connected"** on the instance page while a game is connected
+PK Client sends `game.status` on world join/leave and every 10 seconds while connected; `ping` is the real tab-list latency when available. The launcher shows **"PK Client connected"** on the instance page while a game is connected
 (events `pk-bridge` → `{kind:"status", clients:[…]}`), and "PK Client ready / off / coming soon"
 otherwise. No green dots.
 
@@ -155,5 +170,5 @@ otherwise. No green dots.
 |---|---|
 | Launcher (Rust) | `packages/app-lib/src/api/pk_bridge/{mod,protocol,server,jar}.rs`, launch hook in `packages/app-lib/src/api/instance/run.rs`, Tauri plugin `apps/app/src/api/pk_bridge.rs` |
 | Launcher (UI) | `apps/pk-launcher-ui/src/features/pk-client.js`, `src/pk-client.css`, strip `#instPkClient` in `index.html` |
-| PK Client | `src/main/java/gg/pk/client/bridge/{PkBridge,BridgeMessages}.java`, Skins / Accounts pages in `screen/PkMenuScreen.java` |
-| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs`, `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
+| PK Client | `src/main/java/gg/pk/client/bridge/{PkBridge,BridgeMessages}.java`, `screen/PartyScreen.java`, `hud/PartyOverlay.java`, Skins / Accounts / Friends pages in `screen/PkMenuScreen.java` |
+| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs`, `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` and party protocol fixtures |

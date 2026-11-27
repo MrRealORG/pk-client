@@ -6,11 +6,13 @@ import gg.pk.client.config.PkConfig;
 import gg.pk.client.screen.PkMenuScreen;
 import gg.pk.client.theme.PkTheme;
 import gg.pk.client.ui.PkButton;
+import gg.pk.client.ui.PkToasts;
 import gg.pk.client.visual.ColorFilterRenderer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
@@ -38,6 +40,11 @@ public final class PkClient implements ClientModInitializer {
     public static KeyBinding hudEditorKey;
     public static KeyBinding waypointsKey;
     public static KeyBinding waypointAddKey;
+    public static KeyBinding partyMuteKey;
+    public static KeyBinding partyDeafenKey;
+    public static KeyBinding partyPushToTalkKey;
+    public static KeyBinding partyPanelKey;
+    public static KeyBinding partyChatKey;
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
@@ -48,6 +55,8 @@ public final class PkClient implements ClientModInitializer {
     private static String skinStatus;
     private static String accountStatus;
     private static boolean relaunchNeeded;
+    private static BridgeMessages.PartyState party = BridgeMessages.PartyState.empty();
+    private static boolean pttHeld;
     private static String pendingSkinId;
     private static java.util.function.Consumer<String> pendingSkinDone;
     private static String pendingSwitchId;
@@ -72,6 +81,16 @@ public final class PkClient implements ClientModInitializer {
                 "key.pk-client.hud_editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
+        partyMuteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.party_mute", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "key.categories.pk-client"));
+        partyDeafenKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.party_deafen", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.pk-client"));
+        partyPushToTalkKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.party_ptt", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.pk-client"));
+        partyPanelKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.party_panel", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "key.categories.pk-client"));
+        partyChatKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.party_chat", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_Y, "key.categories.pk-client"));
 
         // Combo and reach (display only): measured when you hit something.
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
@@ -90,6 +109,7 @@ public final class PkClient implements ClientModInitializer {
             gg.pk.client.hud.PkHud.render(ctx);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            PkToasts.tick();
             gg.pk.client.hud.PkHud.tick(client);
             gg.pk.client.mods.WaypointRender.tick(client);
             while (waypointsKey.wasPressed()) {
@@ -108,14 +128,33 @@ public final class PkClient implements ClientModInitializer {
             while (menuKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkModsScreen(null));
             }
-            // Tell PK Launcher where the player is (server, real FPS) every 10 s while connected.
+            while (partyPanelKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.PartyScreen(null, false));
+            }
+            while (partyChatKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.PartyScreen(null, true));
+            }
+            while (partyMuteKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) toggleVoice("toggle_mute");
+            }
+            while (partyDeafenKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) toggleVoice("toggle_deafen");
+            }
+            tickPushToTalk(client);
+            // Keep launcher presence fresh; joins and leaves are also sent immediately below.
             if (++statusTicks >= 200) {
                 statusTicks = 0;
-                if (bridge != null && bridge.isConnected()) {
-                    var entry = client.getCurrentServerEntry();
-                    String server = client.world == null ? null : client.isInSingleplayer() ? "Singleplayer" : entry != null ? entry.address : null;
-                    bridge.sendGameStatus(server, client.getCurrentFps(), client.world == null ? "menu" : "world");
-                }
+                sendCurrentGameStatus(client);
+            }
+        });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            statusTicks = 0;
+            sendCurrentGameStatus(client);
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            statusTicks = 0;
+            if (bridge != null && bridge.isConnected()) {
+                bridge.sendGameStatus(null, client.getCurrentFps(), "menu", -1);
             }
         });
 
@@ -159,6 +198,14 @@ public final class PkClient implements ClientModInitializer {
             public void onCoins(long balance) { coins = balance; }
 
             @Override
+            public void onParty(BridgeMessages.PartyState update) {
+                BridgeMessages.PartyState previous = party;
+                party = update == null ? BridgeMessages.PartyState.empty() : update;
+                announcePartyUpdate(previous, party);
+                bridgeRevision++;
+            }
+
+            @Override
             public void onSkin(BridgeMessages.Skin skin) {
                 gg.pk.client.ui.SkinView.setLauncherSkin(skin.png(), skin.slim(), skin.name());
                 bridgeRevision++;
@@ -167,6 +214,9 @@ public final class PkClient implements ClientModInitializer {
             @Override
             public void onState(PkBridge.State state) {
                 if (state != PkBridge.State.CONNECTED) {
+                    if (party.inParty()) PkToasts.show("Party", "PK Launcher disconnected.");
+                    party = BridgeMessages.PartyState.empty();
+                    pttHeld = false;
                     PkTheme.clearLauncherTokens();
                     coins = null;
                     accounts = List.of();
@@ -179,6 +229,8 @@ public final class PkClient implements ClientModInitializer {
             @Override
             public void onHello(BridgeMessages.HelloOk hello) {
                 LOG.info("PK Launcher {} connected (bridge protocol {})", hello.launcherVersion(), hello.protocol());
+                statusTicks = 0;
+                sendCurrentGameStatus(MinecraftClient.getInstance());
                 bridgeRevision++;
             }
 
@@ -212,6 +264,7 @@ public final class PkClient implements ClientModInitializer {
                 if (e.id() != null && e.id().equals(pendingSkinId)) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
                 else if (e.id() != null && e.id().equals(pendingSwitchId)) { pendingSwitchId = null; accountStatus = e.message(); }
                 else if ("skin.apply".equals(e.forType())) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
+                else if ("party.chat".equals(e.forType()) || "voice.control".equals(e.forType())) PkToasts.show("Party", e.message());
                 bridgeRevision++;
             }
         }, version(), mcVersion());
@@ -230,7 +283,89 @@ public final class PkClient implements ClientModInitializer {
         LOG.info("PK Client {} ready", version());
     }
 
+    private static void sendCurrentGameStatus(MinecraftClient client) {
+        if (bridge == null || !bridge.isConnected()) return;
+        var serverEntry = client.getCurrentServerEntry();
+        String server = client.world == null ? null : client.isInSingleplayer() ? "Singleplayer"
+                : serverEntry != null ? serverEntry.address : null;
+        int ping = -1;
+        if (!client.isInSingleplayer() && client.player != null && client.getNetworkHandler() != null) {
+            var playerEntry = client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+            if (playerEntry != null) ping = playerEntry.getLatency();
+        }
+        bridge.sendGameStatus(server, client.getCurrentFps(), client.world == null ? "menu" : "world", ping);
+    }
+
+    private static void tickPushToTalk(MinecraftClient client) {
+        boolean wantsPtt = partyPushToTalkKey != null && partyPushToTalkKey.isPressed()
+                && client.currentScreen == null && client.player != null && client.isWindowFocused()
+                && party.inParty() && party.you().pushToTalk()
+                && bridge != null && bridge.hasFeature("voice.control");
+        if (wantsPtt && !pttHeld) {
+            pttHeld = bridge.voiceControl("ptt_down");
+        } else if (!wantsPtt && pttHeld) {
+            if (bridge != null) bridge.voiceControl("ptt_up");
+            pttHeld = false;
+        }
+    }
+
+    private static void toggleVoice(String action) {
+        if (!party.inParty()) {
+            PkToasts.show("Party voice", "Join a party in PK Launcher first.");
+            return;
+        }
+        if (bridge == null || !bridge.hasFeature("voice.control")) {
+            PkToasts.show("Party voice", "Open PK Launcher to use voice controls.");
+            return;
+        }
+        if (!bridge.voiceControl(action)) PkToasts.show("Party voice", "Couldn't send that voice control.");
+    }
+
+    private static void announcePartyUpdate(BridgeMessages.PartyState previous, BridgeMessages.PartyState update) {
+        if (previous.inParty() != update.inParty()) {
+            PkToasts.show("Party", update.inParty() ? "Party connected: " + update.size() + "/" + update.max()
+                    : "You're no longer in a party.");
+        }
+        if (!previous.inParty() || !update.inParty()
+                || MinecraftClient.getInstance().currentScreen instanceof gg.pk.client.screen.PartyScreen) return;
+        BridgeMessages.PartyChat latest = latestPartyChat(update);
+        BridgeMessages.PartyChat old = latestPartyChat(previous);
+        if (latest == null || sameChat(latest, old)) return;
+        String localName = MinecraftClient.getInstance().player != null
+                ? MinecraftClient.getInstance().player.getName().getString()
+                : MinecraftClient.getInstance().getSession().getUsername();
+        if (!latest.name().equalsIgnoreCase(localName)) PkToasts.show("[PARTY]", latest.name() + ": " + latest.body());
+    }
+
+    private static BridgeMessages.PartyChat latestPartyChat(BridgeMessages.PartyState state) {
+        return state.chat().isEmpty() ? null : state.chat().get(state.chat().size() - 1);
+    }
+
+    private static boolean sameChat(BridgeMessages.PartyChat a, BridgeMessages.PartyChat b) {
+        return a == b || (a != null && b != null && a.ts() == b.ts() && a.name().equals(b.name()) && a.body().equals(b.body()));
+    }
+
+    /** Sends a party chat line via PK Launcher. Returns null on success, or plain words to show the player. */
+    public static String sendPartyChat(String body) {
+        if (!party.inParty()) return "You're not in a PK party.";
+        if (!BridgeMessages.validPartyChat(body)) return "Party messages must be 1–500 characters.";
+        if (bridge == null || !bridge.hasFeature("party.chat")) return "Open PK Launcher to use party chat.";
+        return bridge.partyChat(body) ? null : "Couldn't send that party message.";
+    }
+
+    /** Sends a launcher voice action; audio remains in the launcher's voice client. */
+    public static boolean sendPartyVoiceControl(String action) {
+        if (!party.inParty() || bridge == null || !bridge.hasFeature("voice.control")) {
+            PkToasts.show("Party voice", "Open PK Launcher and join a party to use voice controls.");
+            return false;
+        }
+        return bridge.voiceControl(action);
+    }
+
     public static PkBridge bridge() { return bridge; }
+
+    /** Latest immutable party snapshot from the launcher, empty when disconnected or not in a party. */
+    public static BridgeMessages.PartyState party() { return party; }
 
     public static boolean launcherConnected() { return bridge != null && bridge.isConnected(); }
 

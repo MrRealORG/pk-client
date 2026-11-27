@@ -83,6 +83,7 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | PK Look: every vanilla menu (buttons, sliders, text boxes, tabs, backgrounds) in PK style, can be turned off | Done |
 | Moving, blurred world behind the lobby and PK Menu; one-tap Continue for your last world | Done |
 | PK Coins in the lobby and PK Menu (from PK Launcher) | Done, needs the launcher side |
+| PK Launcher party overlay, party-only chat, mute/deafen/PTT keys | In progress (client implementation started; matching launcher bridge update still required) |
 | Ultra FPS Boost presets (FPS Boost, Ultra FPS, restore), FPS target slider, 30 second benchmark with real measured lows | Done |
 | Motion blur (camera streaks while you turn, Reduce motion turns it off) | Done |
 | PK Menu hotbar: the website's slot navigation, press 1-9 and 0 or click a slot | Done |

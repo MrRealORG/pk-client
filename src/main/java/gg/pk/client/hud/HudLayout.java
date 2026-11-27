@@ -63,6 +63,12 @@ public final class HudLayout {
             if (v != null) {
                 x = v[0] * Math.max(0, sw - w);
                 y = v[1] * Math.max(0, sh - h);
+            } else if (e == HudElement.PARTY) {
+                String corner = gg.pk.client.PkClient.party().overlay().corner();
+                boolean right = "tr".equals(corner) || "br".equals(corner);
+                boolean bottom = "bl".equals(corner) || "br".equals(corner);
+                x = right ? sw - MARGIN - w : MARGIN;
+                y = bottom ? freeYFromBottom(out, x, sh - MARGIN - h, w, h) : freeY(out, x, MARGIN, w, h);
             } else if (e == HudElement.POTIONS) {
                 x = sw - MARGIN - w;
                 y = rightY;
@@ -102,6 +108,21 @@ public final class HudLayout {
             }
         }
         return y;
+    }
+
+    private static float freeYFromBottom(List<Placed> placed, float x, float y, float w, float h) {
+        boolean moved = true;
+        int guard = 0;
+        while (moved && guard++ < 64) {
+            moved = false;
+            for (Placed p : placed) {
+                if (x < p.right() + GAP && x + w + GAP > p.x() && y < p.bottom() + GAP && y + h + GAP > p.y()) {
+                    y = p.y() - GAP - h;
+                    moved = true;
+                }
+            }
+        }
+        return Math.max(MARGIN, y);
     }
 
     private static int order(HudElement e) {

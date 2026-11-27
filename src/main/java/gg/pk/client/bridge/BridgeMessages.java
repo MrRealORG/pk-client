@@ -49,6 +49,37 @@ public final class BridgeMessages {
     /** Skin the launcher shows for the active account: PNG bytes (64x64 or 64x32), arm model and name. */
     public record Skin(byte[] png, boolean slim, String name) {}
 
+    /** A player visible in the launcher's current party. */
+    public record PartyMember(String name, boolean host, boolean me, boolean speaking, String mic,
+                              boolean deafened, boolean screen) {
+        public boolean muted() { return "muted".equals(mic); }
+        public boolean micOff() { return "off".equals(mic); }
+    }
+    /** Voice state for the local player. Voice audio itself stays in PK Launcher. */
+    public record PartyYou(boolean inVoice, boolean muted, boolean deafened, String mode) {
+        public boolean pushToTalk() { return "ptt".equals(mode); }
+    }
+    /** One launcher party-chat line; timestamps are Unix milliseconds. */
+    public record PartyChat(String name, String body, long ts) {}
+    /** Launcher preferences for the party HUD. */
+    public record PartyOverlay(boolean fps, boolean ping, boolean party, boolean chat, String corner) {}
+    /** Immutable latest party snapshot (the bridge is a state broadcast, not a delta stream). */
+    public record PartyState(boolean inParty, int size, int max, List<PartyMember> members, PartyYou you,
+                             List<PartyChat> chat, PartyOverlay overlay) {
+        public PartyState {
+            members = List.copyOf(members);
+            chat = List.copyOf(chat);
+        }
+        public static PartyState empty() {
+            return new PartyState(false, 0, 5, List.of(), new PartyYou(false, false, false, "open"), List.of(),
+                    new PartyOverlay(true, true, true, true, "tl"));
+        }
+    }
+
+    private static final java.util.Set<String> VOICE_ACTIONS = java.util.Set.of(
+            "mute", "unmute", "toggle_mute", "deafen", "undeafen", "toggle_deafen",
+            "ptt_down", "ptt_up", "mode_ptt", "mode_open");
+
     /** Returns the message type, or null when the text isn't a JSON object with a string "type". */
     public static JsonObject parse(String raw) {
         try {
@@ -124,6 +155,63 @@ public final class BridgeMessages {
         if (!o.has("balance") || !o.get("balance").isJsonPrimitive() || !o.get("balance").getAsJsonPrimitive().isNumber()) return null;
         long v = o.get("balance").getAsLong();
         return v < 0 ? null : v;
+    }
+
+    /** Parses the launcher's latest party snapshot, dropping malformed or overlong entries. */
+    public static PartyState partyState(JsonObject o) {
+        if (o == null) return PartyState.empty();
+        boolean inParty = bool(o, "inParty");
+        int max = Math.max(1, Math.min(64, intOr(o, "max", 5)));
+        List<PartyMember> members = new ArrayList<>();
+        JsonArray memberArray = arr(o, "members");
+        if (inParty && memberArray != null) for (JsonElement e : memberArray) {
+            if (!e.isJsonObject()) continue;
+            JsonObject m = e.getAsJsonObject();
+            String name = str(m, "name");
+            if (name == null || name.isBlank()) continue;
+            String mic = str(m, "mic");
+            if (!"muted".equals(mic) && !"off".equals(mic) && !"on".equals(mic)) mic = "on";
+            members.add(new PartyMember(limitCodePoints(name.trim(), 32), bool(m, "host"), bool(m, "me"), bool(m, "speaking"),
+                    mic, bool(m, "deafened"), bool(m, "screen")));
+            if (members.size() >= 5) break;
+        }
+        int size = inParty ? Math.max(0, Math.min(max, intOr(o, "size", members.size()))) : 0;
+
+        JsonObject youJson = obj(o, "you");
+        String mode = str(youJson, "mode");
+        if (!"ptt".equals(mode)) mode = "open";
+        PartyYou you = new PartyYou(bool(youJson, "inVoice"), bool(youJson, "muted"), bool(youJson, "deafened"), mode);
+
+        List<PartyChat> chat = new ArrayList<>();
+        JsonArray chatArray = arr(o, "chat");
+        if (inParty && chatArray != null) for (JsonElement e : chatArray) {
+            if (!e.isJsonObject()) continue;
+            JsonObject line = e.getAsJsonObject();
+            String name = str(line, "name"), body = str(line, "body");
+            if (name == null || name.isBlank() || body == null || body.isBlank()) continue;
+            chat.add(new PartyChat(limitCodePoints(name.trim(), 32), limitCodePoints(body.trim(), 500), Math.max(0, longOr(line, "ts", 0))));
+            if (chat.size() >= 20) break;
+        }
+
+        JsonObject overlayJson = obj(o, "overlay");
+        String corner = str(overlayJson, "corner");
+        if (!"tr".equals(corner) && !"bl".equals(corner) && !"br".equals(corner)) corner = "tl";
+        PartyOverlay overlay = new PartyOverlay(
+                !overlayJsonHasBool(overlayJson, "fps") || bool(overlayJson, "fps"),
+                !overlayJsonHasBool(overlayJson, "ping") || bool(overlayJson, "ping"),
+                !overlayJsonHasBool(overlayJson, "party") || bool(overlayJson, "party"),
+                !overlayJsonHasBool(overlayJson, "chat") || bool(overlayJson, "chat"), corner);
+        return new PartyState(inParty, size, max, members, you, chat, overlay);
+    }
+
+    /** Only the documented launcher voice actions are ever sent across the bridge. */
+    public static boolean isVoiceAction(String action) { return VOICE_ACTIONS.contains(action); }
+
+    /** Party chat is plain text, 1–500 characters after trimming. */
+    public static boolean validPartyChat(String body) {
+        if (body == null) return false;
+        String trimmed = body.trim();
+        return !trimmed.isEmpty() && trimmed.codePointCount(0, trimmed.length()) <= 500;
     }
 
     // ------------------------------------------------------------ protocol 1 replies
@@ -226,11 +314,30 @@ public final class BridgeMessages {
         return o;
     }
 
+    public static JsonObject voiceControl(String action) {
+        if (!isVoiceAction(action)) return null;
+        JsonObject o = simple("voice.control");
+        o.addProperty("action", action);
+        return o;
+    }
+
+    public static JsonObject partyChat(String body) {
+        if (!validPartyChat(body)) return null;
+        JsonObject o = simple("party.chat");
+        o.addProperty("body", body.trim());
+        return o;
+    }
+
     public static JsonObject gameStatus(String server, int fps, String screen) {
+        return gameStatus(server, fps, screen, -1);
+    }
+
+    public static JsonObject gameStatus(String server, int fps, String screen, int ping) {
         JsonObject o = simple("game.status");
         if (server != null && !server.isBlank()) o.addProperty("server", limit(server, 255));
         if (fps >= 0) o.addProperty("fps", fps);
         if (screen != null) o.addProperty("screen", limit(screen, 32));
+        if (ping >= 0) o.addProperty("ping", ping);
         return o;
     }
 
@@ -272,9 +379,18 @@ public final class BridgeMessages {
         return o != null && o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean() && o.get(key).getAsBoolean();
     }
 
+    private static boolean overlayJsonHasBool(JsonObject o, String key) {
+        return o != null && o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean();
+    }
+
     private static int intOr(JsonObject o, String key, int def) {
         if (o == null || !o.has(key) || !o.get(key).isJsonPrimitive() || !o.get(key).getAsJsonPrimitive().isNumber()) return def;
         return o.get(key).getAsInt();
+    }
+
+    private static long longOr(JsonObject o, String key, long def) {
+        if (o == null || !o.has(key) || !o.get(key).isJsonPrimitive() || !o.get(key).getAsJsonPrimitive().isNumber()) return def;
+        try { return o.get(key).getAsLong(); } catch (NumberFormatException | UnsupportedOperationException e) { return def; }
     }
 
     private static Integer color(JsonObject o, String key) { return Colors.parseHex(str(o, key)); }
@@ -291,6 +407,14 @@ public final class BridgeMessages {
 
     private static JsonArray arr(JsonObject o, String key) {
         return o.has(key) && o.get(key).isJsonArray() ? o.getAsJsonArray(key) : null;
+    }
+
+    private static String limitCodePoints(String s, int max) {
+        if (s == null) return "";
+        int count = s.codePointCount(0, s.length());
+        if (count <= max) return s;
+        int end = s.offsetByCodePoints(0, max - 1);
+        return s.substring(0, end) + "\u2026";
     }
 
     private static String limit(String s, int max) {

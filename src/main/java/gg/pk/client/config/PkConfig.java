@@ -2,6 +2,8 @@ package gg.pk.client.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +21,7 @@ import java.nio.file.StandardCopyOption;
 public final class PkConfig {
     private static final Logger LOG = LoggerFactory.getLogger("PK Client");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final int SERVER_SAFETY_VERSION = 1;
 
     // Screens
     public boolean classicLoadingScreen = false;
@@ -70,6 +73,7 @@ public final class PkConfig {
     public boolean hudCombo = false;
     public boolean hudReach = false;
     public boolean hudItems = false;
+    public boolean hudParty = true;
     /** HUD editor positions: id -> {x fraction, y fraction, own scale}. Missing = default spot. */
     public java.util.Map<String, float[]> hudLayout = new java.util.HashMap<>();
     // Crosshair, hit colour, block outline (see mods/Crosshair)
@@ -95,7 +99,10 @@ public final class PkConfig {
     public boolean zoom = true;
     public boolean zoomScroll = true;
     public boolean freelook = true;
-    public boolean freelookServers = true;
+    /** Explicit opt-in for Freelook on multiplayer servers; migrated legacy defaults are reset to false. */
+    public boolean freelookServers = false;
+    /** Bumped when a safety default needs a one-time migration of old settings. */
+    public int serverSafetyVersion = 1;
     public boolean fullbright = false;
     // Waypoints
     public boolean screenshotGallery = true;
@@ -129,19 +136,38 @@ public final class PkConfig {
     public static synchronized void load(Path file) {
         path = file;
         PkConfig loaded = null;
+        boolean migrateServerSafety = false;
         if (Files.isRegularFile(file)) {
             try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-                loaded = GSON.fromJson(r, PkConfig.class);
+                JsonObject raw = GSON.fromJson(r, JsonObject.class);
+                if (raw != null) {
+                    migrateServerSafety = storedServerSafetyVersion(raw) < SERVER_SAFETY_VERSION;
+                    loaded = GSON.fromJson(raw, PkConfig.class);
+                }
             } catch (IOException | JsonParseException e) {
                 LOG.warn("PK Client settings could not be read, using defaults", e);
             }
         }
         instance = loaded == null ? new PkConfig() : loaded;
+        if (migrateServerSafety) {
+            // Before the policy migration, the serialized default allowed Freelook on every server.
+            // There was no UI for an explicit opt-in, so old true values were the unsafe default.
+            instance.freelookServers = false;
+            instance.serverSafetyVersion = SERVER_SAFETY_VERSION;
+        }
         instance.sanitize();
+        if (migrateServerSafety) save();
+    }
+
+    private static int storedServerSafetyVersion(JsonObject raw) {
+        JsonElement value = raw.get("serverSafetyVersion");
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return 0;
+        try { return value.getAsInt(); } catch (NumberFormatException | UnsupportedOperationException e) { return 0; }
     }
 
     /** Clamp values so a hand-edited file can never break the game. */
     public void sanitize() {
+        if (serverSafetyVersion < SERVER_SAFETY_VERSION) serverSafetyVersion = SERVER_SAFETY_VERSION;
         if (lobbyWidgets == null) lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
         lobbyWidgets = new java.util.ArrayList<>(lobbyWidgets.stream().filter(java.util.Objects::nonNull)
                 .filter(LOBBY_WIDGET_IDS::contains).distinct().toList());

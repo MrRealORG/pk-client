@@ -85,6 +85,8 @@ public final class Modules {
         l.add(tn("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, Icons.SEARCH, () -> PkConfig.get().freelook, v -> PkConfig.get().freelook = v, null));
         l.add(tn("waypoints", "Waypoints", "Beams and markers for your places, and where you died", Category.UTILITY, Icons.COMPASS,
                 () -> PkConfig.get().waypoints, v -> PkConfig.get().waypoints = v, null));
+        l.add(tn("party", "Party Overlay", "Party members and chat from PK Launcher", Category.UTILITY, Icons.VOICE,
+                () -> PkConfig.get().hudParty, v -> PkConfig.get().hudParty = v, PkMenuScreen.Page.FRIENDS));
         l.add(tn("screenshots", "Screenshots", "Browse, open and delete your screenshots", Category.UTILITY, Icons.SEARCH,
                 () -> PkConfig.get().screenshotGallery, v -> PkConfig.get().screenshotGallery = v, null));
         l.add(tn("chat", "Chat Tweaks", "Timestamps, stacked repeats, copy a line", Category.UTILITY, Icons.FRIENDS,

@@ -17,7 +17,6 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Consumer;
 
 /**
  * Client side of the PK Launcher bridge: a WebSocket to 127.0.0.1 on the port and one-time token the launcher
@@ -46,6 +45,8 @@ public final class PkBridge {
         default void onAccounts(List<BridgeMessages.Account> accounts) {}
         /** Result of {@link #applySkin}; a successful change also arrives as onSkin (skin.changed). */
         default void onSkinApplied(BridgeMessages.Result result) {}
+        /** Latest complete party snapshot; party voice audio stays in PK Launcher. */
+        default void onParty(BridgeMessages.PartyState party) {}
         /** Result of {@link #switchAccount}. The game keeps its session; the launcher asks to relaunch. */
         default void onAccountSwitched(BridgeMessages.Result result) {}
         default void onError(BridgeMessages.ErrorMsg error) {}
@@ -170,6 +171,28 @@ public final class PkBridge {
 
     public void requestAccounts() { send(simple("account.list")); }
 
+    public void requestParty() {
+        if (hasFeature("party")) send(simple("party.get"));
+    }
+
+    /** Sends a supported voice action to PK Launcher. Voice packets never go through the game. */
+    public boolean voiceControl(String action) {
+        if (!hasFeature("voice.control")) return false;
+        JsonObject message = BridgeMessages.voiceControl(action);
+        if (message == null) return false;
+        send(message);
+        return true;
+    }
+
+    /** Sends one plain-text party line through PK Launcher. */
+    public boolean partyChat(String body) {
+        if (!hasFeature("party.chat")) return false;
+        JsonObject message = BridgeMessages.partyChat(body);
+        if (message == null) return false;
+        send(message);
+        return true;
+    }
+
     /**
      * Asks the launcher to put this skin on the player's Minecraft profile (official Minecraft Services API,
      * done by the launcher). Returns the request id, or null when the PNG is invalid or the launcher can't do it.
@@ -190,7 +213,11 @@ public final class PkBridge {
     }
 
     public void sendGameStatus(String server, int fps, String screen) {
-        if (hasFeature("game.status")) send(BridgeMessages.gameStatus(server, fps, screen));
+        sendGameStatus(server, fps, screen, -1);
+    }
+
+    public void sendGameStatus(String server, int fps, String screen, int ping) {
+        if (hasFeature("game.status")) send(BridgeMessages.gameStatus(server, fps, screen, ping));
     }
 
     public void close() {
@@ -232,6 +259,10 @@ public final class PkBridge {
                 Long c = BridgeMessages.coins(o);
                 if (c != null) gameThread.execute(() -> listener.onCoins(c));
             }
+            case "party.state" -> {
+                BridgeMessages.PartyState party = BridgeMessages.partyState(o);
+                gameThread.execute(() -> listener.onParty(party));
+            }
             case "skin", "skin.changed" -> {
                 BridgeMessages.Skin sk = BridgeMessages.skin(o);
                 if (sk != null) gameThread.execute(() -> listener.onSkin(sk));
@@ -241,6 +272,7 @@ public final class PkBridge {
                 hello = h;
                 if (h.has("profile")) send(simple("profile.get"));
                 if (h.has("account.list")) send(simple("account.list"));
+                requestParty();
                 gameThread.execute(() -> listener.onHello(h));
             }
             case "profile" -> {

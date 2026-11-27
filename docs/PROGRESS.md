@@ -2,6 +2,15 @@
 
 > OWNER RULE: DO NOT REMOVE the PK Client repo, its code, or its launcher integration.
 
+## 2026-11-27 — Phase A: launcher-party bridge (client side in progress)
+- Imported the supplied product/UI spec as `docs/CLIENT.md`, plus `tools/pk_bridge_mock.py` and `tools/MiniBridge.java`.
+- Added bounded, immutable `party.state` parsing; the client requests party state after feature negotiation, caches it on the game thread, and clears it on disconnect.
+- Added a movable party HUD panel, PK Menu → Friends party summary, and a dedicated party panel/chat screen. M/N control mute/deafen, V is release-safe push-to-talk, P opens the panel, and Y opens party chat.
+- Added short-lived PK toasts for party updates/errors and sends real tab-list ping in `game.status` immediately on world join/leave and every 10 seconds.
+- Freelook now defaults off on multiplayer servers; legacy configs migrate the unsafe old default, and Settings exposes an explicit opt-in that current-schema configs preserve.
+- Client-side only: PK-Launcher is a separate repository and is not checked out here. Mirror the `docs/BRIDGE.md` additions and confirm its `party`, `voice.control`, and `party.chat` feature implementation there before calling Phase A complete.
+- Tests added for party payloads/requests and the safety migration. Verification so far: Python WebSocket smoke against the mock passes for party state, mute/deafen, PTT, Unicode chat limits, and a mock restart/reconnect; Python syntax and changed Java syntax checks pass. Full Java compilation/JUnit and the Java client's reconnect flow remain pending because this sandbox has no Gradle distribution or JDK compiler.
+
 ## 2026-11-22 — v0.2 launcher bridge (branch `feat/launcher-bridge`)
 - Bridge protocol 1 (docs/BRIDGE.md, same file in PK Launcher): `hello` now carries `protocol`; the launcher answers
   `hello.ok` with its features. New: `profile`, `skin.apply` / `skin.apply.result` / `skin.changed`,
