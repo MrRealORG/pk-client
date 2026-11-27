@@ -120,4 +120,102 @@ class BridgeProtocolTest {
         assertEquals(144, st.get("fps").getAsInt());
         assertNotEquals(BridgeMessages.nextId(), BridgeMessages.nextId());
     }
+
+    @Test
+    void partyStateParsesLatestSnapshotAndOverlayOptions() {
+        String json = "{\"type\":\"party.state\",\"inParty\":true,\"size\":3,\"max\":5,"
+                + "\"members\":[{\"name\":\"Ahmad\",\"host\":true,\"me\":true,\"speaking\":false,\"mic\":\"on\",\"deafened\":false,\"screen\":false},"
+                + "{\"name\":\"Ayyan\",\"host\":false,\"me\":false,\"speaking\":true,\"mic\":\"on\",\"deafened\":false,\"screen\":false},"
+                + "{\"name\":\"Rohxama\",\"host\":false,\"me\":false,\"speaking\":false,\"mic\":\"muted\",\"deafened\":false,\"screen\":true}],"
+                + "\"you\":{\"inVoice\":true,\"muted\":false,\"deafened\":false,\"mode\":\"ptt\"},"
+                + "\"chat\":[{\"name\":\"Ayyan\",\"body\":\"join bedwars?\",\"ts\":1795740664700}],"
+                + "\"overlay\":{\"fps\":false,\"ping\":false,\"party\":true,\"chat\":false,\"corner\":\"br\"}}";
+        var party = BridgeMessages.partyState(BridgeMessages.parse(json));
+        assertTrue(party.inParty());
+        assertEquals(3, party.size());
+        assertEquals(5, party.max());
+        assertEquals(3, party.members().size());
+        assertTrue(party.members().get(1).speaking());
+        assertTrue(party.members().get(2).muted());
+        assertTrue(party.members().get(2).screen());
+        assertTrue(party.you().pushToTalk());
+        assertEquals(1, party.chat().size());
+        assertEquals("Ayyan", party.chat().getFirst().name());
+        assertEquals(1795740664700L, party.chat().getFirst().ts());
+        assertFalse(party.overlay().fps());
+        assertFalse(party.overlay().ping());
+        assertFalse(party.overlay().chat());
+        assertEquals("br", party.overlay().corner());
+    }
+
+    @Test
+    void partyStateDropsMalformedEntriesAndBoundsItsLists() {
+        String longName = "😀".repeat(48);
+        String longBody = "😀".repeat(600);
+        StringBuilder json = new StringBuilder("{\"type\":\"party.state\",\"inParty\":true,\"size\":100,\"max\":100,\"members\":[null,{\"name\":\" \"},{\"name\":\"Offline\",\"mic\":\"off\"},");
+        for (int i = 0; i < 20; i++) {
+            json.append("{\"name\":\"").append(longName).append(i).append("\",\"mic\":\"unknown\"}")
+                    .append(i < 19 ? "," : "");
+        }
+        json.append("],\"chat\":[{\"name\":\"\",\"body\":\"skip\"},{\"name\":\"A\",\"body\":\" \"},");
+        for (int i = 0; i < 24; i++) {
+            json.append("{\"name\":\"Player\",\"body\":\"").append(longBody).append("\",\"ts\":-1}")
+                    .append(i < 23 ? "," : "");
+        }
+        json.append("],\"you\":{\"mode\":\"bad\"},\"overlay\":{\"corner\":\"bad\"}}");
+
+        var party = BridgeMessages.partyState(BridgeMessages.parse(json.toString()));
+        assertEquals(64, party.max());
+        assertEquals(64, party.size());
+        assertEquals(5, party.members().size());
+        assertTrue(party.members().getFirst().micOff());
+        assertFalse(party.members().getFirst().muted());
+        assertEquals(32, party.members().get(1).name().codePointCount(0, party.members().get(1).name().length()));
+        assertFalse(party.members().get(1).muted());
+        assertEquals(20, party.chat().size());
+        assertEquals(500, party.chat().getFirst().body().codePointCount(0, party.chat().getFirst().body().length()));
+        assertTrue(party.chat().getFirst().body().endsWith("…"));
+        assertEquals(0, party.chat().getFirst().ts());
+        assertEquals("open", party.you().mode());
+        assertTrue(party.overlay().fps());
+        assertTrue(party.overlay().ping());
+        assertTrue(party.overlay().party());
+        assertTrue(party.overlay().chat());
+        assertEquals("tl", party.overlay().corner());
+        assertThrows(UnsupportedOperationException.class, () -> party.members().clear());
+        assertThrows(UnsupportedOperationException.class, () -> party.chat().clear());
+    }
+
+    @Test
+    void partyStateClearsPartyDataWhenNotInParty() {
+        var party = BridgeMessages.partyState(BridgeMessages.parse(
+                "{\"type\":\"party.state\",\"inParty\":false,\"size\":2,\"members\":[{\"name\":\"A\"}],"
+                        + "\"chat\":[{\"name\":\"A\",\"body\":\"private\",\"ts\":1}]}"));
+        assertFalse(party.inParty());
+        assertEquals(0, party.size());
+        assertTrue(party.members().isEmpty());
+        assertTrue(party.chat().isEmpty());
+    }
+
+    @Test
+    void partyRequestsOnlyAllowDocumentedActionsAndPlainTextChat() {
+        for (String action : java.util.List.of("mute", "unmute", "toggle_mute", "deafen", "undeafen",
+                "toggle_deafen", "ptt_down", "ptt_up", "mode_ptt", "mode_open")) {
+            assertNotNull(BridgeMessages.voiceControl(action), action);
+        }
+        JsonObject voice = BridgeMessages.voiceControl("toggle_mute");
+        assertEquals("voice.control", voice.get("type").getAsString());
+        assertEquals("toggle_mute", voice.get("action").getAsString());
+        assertNull(BridgeMessages.voiceControl("start_recording"));
+        JsonObject chat = BridgeMessages.partyChat("  meet at spawn  ");
+        assertEquals("party.chat", chat.get("type").getAsString());
+        assertEquals("meet at spawn", chat.get("body").getAsString());
+        assertNotNull(BridgeMessages.partyChat("x".repeat(500)));
+        assertNotNull(BridgeMessages.partyChat("😀".repeat(500)));
+        assertNull(BridgeMessages.partyChat("  "));
+        assertNull(BridgeMessages.partyChat("x".repeat(501)));
+        assertNull(BridgeMessages.partyChat("😀".repeat(501)));
+        assertEquals(42, BridgeMessages.gameStatus(null, 120, "world", 42).get("ping").getAsInt());
+        assertFalse(BridgeMessages.gameStatus(null, 120, "world", -1).has("ping"));
+    }
 }

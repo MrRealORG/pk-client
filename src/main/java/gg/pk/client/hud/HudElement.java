@@ -248,6 +248,14 @@ public enum HudElement {
             Round.fill(ctx, 0, sy, w, 9, 2, jump ? KEY_DOWN : keyBg());
             ctx.fill(w / 2 - 10, sy + 4, w / 2 + 10, sy + 5, jump ? 0xFF141518 : INK);
         }
+    },
+    PARTY("party", "Party", c -> c.hudParty, (c, v) -> c.hudParty = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            return PartyOverlay.size(tr, preview);
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            PartyOverlay.draw(ctx, tr, w, h, preview);
+        }
     };
 
     static final int PAD = 5, LINE = 10, K = 22, G = 2, COMPASS_W = 150;
@@ -265,7 +273,13 @@ public enum HudElement {
         this.setter = setter;
     }
 
-    public boolean enabled() { return enabled.test(PkConfig.get()); }
+    public boolean enabled() {
+        PkConfig config = PkConfig.get();
+        if (!enabled.test(config)) return false;
+        // Launcher overlay preferences can hide the matching HUD item; local toggles remain the user's extra opt-out.
+        var partyOverlay = gg.pk.client.PkClient.party().overlay();
+        return (this != FPS || partyOverlay.fps()) && (this != PING || partyOverlay.ping());
+    }
     public void setEnabled(boolean v) { setter.accept(PkConfig.get(), v); }
 
     /** One-line items return {label, value} (or {label, value, "muted"} for an editor placeholder); null hides them. */

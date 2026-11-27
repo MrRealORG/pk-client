@@ -40,6 +40,7 @@ public final class PkHud {
         if (mc.currentScreen instanceof gg.pk.client.screen.HudEditorScreen) return;   // the editor draws its own copy
         int sw = ctx.getScaledWindowWidth(), sh = ctx.getScaledWindowHeight();
         for (HudLayout.Placed p : HudLayout.place(mc, sw, sh, false)) HudLayout.draw(ctx, mc, p, false);
+        gg.pk.client.ui.PkToasts.render(ctx);
     }
 
     static String timeLeft(int ticks) {

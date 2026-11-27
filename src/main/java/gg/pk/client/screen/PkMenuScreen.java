@@ -84,6 +84,7 @@ public class PkMenuScreen extends Screen {
             new Entry("Accent colour", "color colour theme red accent", Page.SETTINGS),
             new Entry("Background colour", "color colour theme dark background", Page.SETTINGS),
             new Entry("PK Menu key", "keybind right shift key controls", Page.SETTINGS),
+            new Entry("Freelook on multiplayer servers", "freelook camera server safety allow", Page.SETTINGS),
             new Entry("Colour filter", "color filter vivid warm cool sepia mono night colour blind", Page.VISUALS),
             new Entry("Saturation", "color saturation", Page.VISUALS),
             new Entry("Contrast", "contrast", Page.VISUALS),
@@ -91,6 +92,7 @@ public class PkMenuScreen extends Screen {
             new Entry("FPS monitor", "fps frames lag 1% low frame time memory ram", Page.PERFORMANCE),
             new Entry("Install Iris shaders", "shaders iris sodium", Page.SHADERS),
             new Entry("Install voice chat", "voice mic simple voice chat proximity", Page.VOICE),
+            new Entry("Party panel", "party chat friends mute deafen push to talk", Page.FRIENDS),
             new Entry("Open resource packs", "texture pack resource", Page.PACKS),
             new Entry("Theme Store", "theme store background retro arcade ocean desert snow halloween sakura end nether", Page.SETTINGS),
             new Entry("Crosshair editor", "crosshair aim dot circle colour hit colour block outline", Page.PVP),
@@ -316,10 +318,7 @@ public class PkMenuScreen extends Screen {
             case HUD -> buildHud();
             case PVP -> buildPvp();
             case VOICE -> buildVoice();
-            case FRIENDS -> {
-                heading("Friends", Page.FRIENDS.about);
-                label("Coming soon. Friends, parties and PK chat arrive when the PK online service is live. You'll never see a fake online status here.");
-            }
+            case FRIENDS -> buildFriends();
             case SETTINGS -> buildSettings();
         }
     }
@@ -352,6 +351,8 @@ public class PkMenuScreen extends Screen {
         toggle("Potion effects", "With time left; replaces the vanilla icons", () -> PkConfig.get().hudPotions, v -> PkConfig.get().hudPotions = v);
         toggle("Armor and held item", "Durability left", () -> PkConfig.get().hudArmor, v -> PkConfig.get().hudArmor = v);
         toggle("Keystrokes", "W A S D, mouse buttons and jump, bottom right", () -> PkConfig.get().hudKeystrokes, v -> PkConfig.get().hudKeystrokes = v);
+        section("Social");
+        toggle("Party overlay", "Party members and recent launcher chat", () -> PkConfig.get().hudParty, v -> PkConfig.get().hudParty = v);
         section("Style");
         toggle("Dark backgrounds", "Off = text only", () -> PkConfig.get().hudBackground, v -> PkConfig.get().hudBackground = v);
         widget(new gg.pk.client.ui.PkSlider(0, 0, 0, 0, "HUD size", 50, 150, () -> PkConfig.get().hudScale,
@@ -537,6 +538,46 @@ public class PkMenuScreen extends Screen {
                     .add("simple-voice-chat", "voicechat", "Simple Voice Chat", "proximity voice");
         }
         plan(voiceInstall, "To turn on voice:", "Install voice chat");
+    }
+
+    private void buildFriends() {
+        heading("Friends", Page.FRIENDS.about);
+        PkBridge bridge = PkClient.bridge();
+        var party = PkClient.party();
+        if (bridge == null || !bridge.isConnected()) {
+            label("Open PK Launcher to connect friends and party features.");
+        } else if (!bridge.hasFeature("party")) {
+            label("Update PK Launcher to use the party panel.");
+        } else if (!party.inParty()) {
+            label("You're not in a party. Open PK Launcher → Party to start one.");
+        } else {
+            label("Your party · " + party.size() + "/" + party.max(), PkTheme.text());
+            section("Members");
+            TextRenderer tr = textRenderer;
+            for (var member : party.members()) {
+                custom(18, (ctx, x, y, w) -> {
+                    String name = member.name() + (member.me() ? " (you)" : "") + (member.host() ? " · host" : "");
+                    String status = member.speaking() ? "Speaking" : member.muted() ? "Muted" : member.micOff() ? "Mic off"
+                            : member.deafened() ? "Deafened" : member.screen() ? "Sharing" : "Mic on";
+                    int sw = PkFont.width(tr, status);
+                    PkDraw.textFit(ctx, tr, name, x, y + 3, w - sw - 10, member.speaking() ? PkTheme.accent() : PkTheme.text());
+                    PkDraw.text(ctx, tr, status, x + w - sw, y + 3, member.muted() ? 0xFFFF6B73 : PkTheme.muted());
+                });
+            }
+            if (!party.chat().isEmpty()) {
+                section("Recent party chat");
+                for (var line : party.chat().subList(Math.max(0, party.chat().size() - 3), party.chat().size())) {
+                    label("[PARTY] " + line.name() + ": " + line.body(), PkTheme.text());
+                }
+            }
+        }
+        buttonsRow(new PkButton(0, 0, 0, 0, "Open party panel", PkButton.Style.PRIMARY,
+                () -> client.setScreen(new PartyScreen(this, false))).icon(Icons.VOICE));
+        if (party.inParty() && bridge != null && bridge.hasFeature("party.chat")) {
+            buttonsRow(new PkButton(0, 0, 0, 0, "Party chat", PkButton.Style.SECONDARY,
+                    () -> client.setScreen(new PartyScreen(this, true))).icon(Icons.FRIENDS));
+        }
+        label("M mute · N deafen · V push to talk (hold) · P party panel · Y party chat", PkTheme.muted());
     }
 
     /** Plan view: the steps in plain words, live progress, one button. */
@@ -1132,6 +1173,10 @@ public class PkMenuScreen extends Screen {
         section("Background colour");
         swatches(PkTheme.BACKGROUND_SWATCHES, () -> PkConfig.get().customBackground, v -> PkConfig.get().customBackground = v);
 
+        section("Multiplayer safety");
+        toggle("Allow Freelook on multiplayer servers", "Off by default. Some servers may restrict camera mods.",
+                () -> PkConfig.get().freelookServers, v -> PkConfig.get().freelookServers = v);
+
         section("Keys");
         String key = PkClient.menuKey == null ? "" : PkClient.menuKey.getBoundKeyLocalizedText().getString();
         label("Open PK Menu: " + key, PkTheme.text());
@@ -1258,7 +1303,7 @@ public class PkMenuScreen extends Screen {
         if (bridgeSeen == -1) bridgeSeen = rev;
         else if (rev != bridgeSeen) {
             bridgeSeen = rev;
-            if (query.isBlank() && (page == Page.SKINS || page == Page.ACCOUNTS || page == Page.HOME)) clearAndInit();
+            if (query.isBlank() && (page == Page.SKINS || page == Page.ACCOUNTS || page == Page.HOME || page == Page.FRIENDS)) clearAndInit();
         }
         // Discover: search a moment after typing stops; refresh buttons as installs move along
         if (discoverPending != null && System.currentTimeMillis() - discoverTypedAt > 350 && discoverKind != null) {
