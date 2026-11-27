@@ -68,12 +68,13 @@ public final class PkDraw {
         String dots = "\u2026";
         int dw = PkFont.width(tr, dots);
         if (dw > maxWidth) return "";
-        int lo = 0, hi = s.length();
-        while (lo < hi) {                       // longest prefix that fits
+        int lo = 0, hi = s.codePointCount(0, s.length());
+        while (lo < hi) {                       // longest code-point-safe prefix that fits
             int mid = (lo + hi + 1) / 2;
-            if (PkFont.width(tr, s.substring(0, mid)) + dw <= maxWidth) lo = mid; else hi = mid - 1;
+            int end = s.offsetByCodePoints(0, mid);
+            if (PkFont.width(tr, s.substring(0, end)) + dw <= maxWidth) lo = mid; else hi = mid - 1;
         }
-        return s.substring(0, lo).stripTrailing() + dots;
+        return s.substring(0, s.offsetByCodePoints(0, lo)).stripTrailing() + dots;
     }
 
     /** Skeleton placeholder: a calm pulsing solid block (alpha pulse, not a gradient). */

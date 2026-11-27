@@ -33,9 +33,24 @@ jobs:
         run: grep -E '^(minecraft_version|mod_version)=' gradle.properties
 
       - name: Build
+        shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew build --no-daemon --stacktrace
+          set +e
+          ./gradlew build --no-daemon --stacktrace --console=plain 2>&1 | tee build-output.log
+          build_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$build_status" -ne 0 ]; then
+            {
+              echo '## Gradle build diagnostics'
+              echo
+              echo '```text'
+              tail -n 100 build-output.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo '::error title=Gradle build failed::See the job summary for the final Gradle diagnostics.'
+          fi
+          exit "$build_status"
 
       - name: List produced jars
         run: ls -la build/libs/
