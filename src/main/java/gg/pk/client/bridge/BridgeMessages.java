@@ -21,7 +21,11 @@ public final class BridgeMessages {
     private BridgeMessages() {}
 
     /** Bridge protocol this client speaks (docs/BRIDGE.md §8). */
-    public static final int PROTOCOL_VERSION = 1;
+    public static final int PROTOCOL_VERSION = 2;
+    /** Most UUIDs one pk.players.lookup may carry (docs/BRIDGE.md §4). */
+    public static final int MAX_LOOKUP_UUIDS = 100;
+    /** Biggest client.settings object either side accepts (docs/BRIDGE.md §2). */
+    public static final int MAX_SETTINGS_BYTES = 64 * 1024;
     /** Biggest skin PNG the launcher accepts. */
     public static final int MAX_SKIN_PNG_BYTES = 256 * 1024;
 
@@ -60,6 +64,27 @@ public final class BridgeMessages {
     /** Voice actions PK Launcher accepts from the game (docs/BRIDGE.md §4). */
     public static final java.util.Set<String> VOICE_ACTIONS = java.util.Set.of("mute", "unmute", "toggle_mute", "deafen", "undeafen",
             "toggle_deafen", "ptt_down", "ptt_up", "mode_ptt", "mode_open");
+
+    // ------------------------------------------------------------ protocol 2 records
+
+    /** One member of the player's PK party, from pk.profile (§5.1). */
+    public record PkPartyMember(String pkUsername, java.util.UUID mcUuid, String mcName, String role, boolean leader) {}
+
+    /**
+     * Who the player is on PK (pk.profile / pk.profile.changed, §5.1). Never carries a session or token.
+     * {@code level}/{@code seasonLevel} are null when unknown; {@code skinPng} is null unless it passed the PNG checks.
+     */
+    public record PkProfile(boolean signedIn, String pkUsername, String role, Integer level, Integer seasonLevel,
+                            List<String> badges, String skinUrl, byte[] skinPng, boolean slim, java.util.UUID mcUuid,
+                            List<PkPartyMember> party) {
+        public static final PkProfile SIGNED_OUT = new PkProfile(false, null, null, null, null, List.of(), null, null, false, null, List.of());
+    }
+
+    /** One PK player from pk.players (public fields only). */
+    public record PkPlayer(java.util.UUID uuid, String pkUsername, String role, Integer level, String skinUrl, boolean slim) {}
+
+    /** pk.players answer: the request id it echoes and the asked UUIDs that are PK players. */
+    public record PkPlayers(String id, List<PkPlayer> players) {}
 
     /** Returns the message type, or null when the text isn't a JSON object with a string "type". */
     public static JsonObject parse(String raw) {
@@ -199,6 +224,110 @@ public final class BridgeMessages {
         return new ErrorMsg(str(o, "id"), str(o, "for"), str(o, "code"), limit(msg == null ? "Something went wrong." : msg, 160));
     }
 
+    // ------------------------------------------------------------ protocol 2 replies
+
+    /** Parses pk.profile / pk.profile.changed. Never null: anything not signed in is {@link PkProfile#SIGNED_OUT}. */
+    public static PkProfile pkProfile(JsonObject o) {
+        if (o == null || !bool(o, "signedIn")) return PkProfile.SIGNED_OUT;
+        String name = str(o, "pkUsername");
+        if (name == null || name.isBlank()) return PkProfile.SIGNED_OUT;
+        List<String> badges = new ArrayList<>();
+        JsonArray b = arr(o, "badges");
+        if (b != null) for (JsonElement e : b) {
+            if (!e.isJsonPrimitive() || badges.size() >= 16) continue;
+            String v = e.getAsString().replaceFirst("^badge:", "");
+            if (!v.isBlank()) badges.add(limit(v, 32));
+        }
+        byte[] png = null;
+        String b64 = str(o, "skinPng");
+        if (b64 != null && b64.length() <= 400_000) {
+            try {
+                png = java.util.Base64.getDecoder().decode(b64.replaceFirst("^data:image/png;base64,", "").trim());
+                if (checkSkinPng(png) != null) png = null;
+            } catch (IllegalArgumentException e) {
+                png = null;
+            }
+        }
+        List<PkPartyMember> party = new ArrayList<>();
+        JsonArray pa = arr(o, "party");
+        if (pa != null) for (JsonElement e : pa) {
+            if (!e.isJsonObject() || party.size() >= 8) continue;
+            JsonObject m = e.getAsJsonObject();
+            String pn = str(m, "pkUsername");
+            java.util.UUID mu = uuid(str(m, "mcUuid"));
+            if ((pn == null || pn.isBlank()) && mu == null) continue;
+            String mcName = str(m, "mcName");
+            party.add(new PkPartyMember(pn == null ? "" : limit(pn, 32), mu, mcName == null ? null : limit(mcName, 16),
+                    role(str(m, "role")), bool(m, "leader")));
+        }
+        String skinUrl = str(o, "skinUrl");
+        return new PkProfile(true, limit(name, 32), role(str(o, "role")), level(o, "level"), level(o, "seasonLevel"),
+                List.copyOf(badges), skinUrl != null && skinUrl.length() <= 512 ? skinUrl : null, png, bool(o, "slim"),
+                uuid(str(o, "mcUuid")), List.copyOf(party));
+    }
+
+    /** Parses pk.players. Entries without a valid UUID or PK name are dropped; at most {@link #MAX_LOOKUP_UUIDS}. */
+    public static PkPlayers pkPlayers(JsonObject o) {
+        List<PkPlayer> out = new ArrayList<>();
+        JsonArray arr = arr(o, "players");
+        if (arr != null) for (JsonElement e : arr) {
+            if (!e.isJsonObject() || out.size() >= MAX_LOOKUP_UUIDS) continue;
+            JsonObject p = e.getAsJsonObject();
+            java.util.UUID u = uuid(str(p, "uuid"));
+            String name = str(p, "pkUsername");
+            if (u == null || name == null || name.isBlank()) continue;
+            String skinUrl = str(p, "skinUrl");
+            out.add(new PkPlayer(u, limit(name, 32), role(str(p, "role")), level(p, "level"),
+                    skinUrl != null && skinUrl.length() <= 512 ? skinUrl : null, bool(p, "slim")));
+        }
+        return new PkPlayers(str(o, "id"), List.copyOf(out));
+    }
+
+    /** The settings object of a client.settings message, or null when missing, not an object or over 64 KiB. */
+    public static JsonObject clientSettings(JsonObject o) {
+        JsonObject s = o == null ? null : obj(o, "settings");
+        if (s == null || utf8Length(s.toString()) > MAX_SETTINGS_BYTES) return null;
+        return s;
+    }
+
+    /** Known PK roles; anything else is "member". */
+    public static String role(String r) {
+        if (r == null) return "member";
+        String v = r.trim().toLowerCase(java.util.Locale.ROOT);
+        return switch (v) {
+            case "owner", "admin", "mod", "creator", "member" -> v;
+            case "moderator" -> "mod";
+            default -> "member";
+        };
+    }
+
+    /** Parses a dashed or undashed Minecraft UUID; null when invalid. */
+    public static java.util.UUID uuid(String s) {
+        if (!isUuid(s)) return null;
+        String h = s.replace("-", "");
+        try {
+            return new java.util.UUID(Long.parseUnsignedLong(h.substring(0, 16), 16), Long.parseUnsignedLong(h.substring(16), 16));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Undashed lowercase form, as the bridge sends UUIDs. */
+    public static String undashed(java.util.UUID u) {
+        return String.format(java.util.Locale.ROOT, "%016x%016x", u.getMostSignificantBits(), u.getLeastSignificantBits());
+    }
+
+    private static Integer level(JsonObject o, String key) {
+        if (o == null || !o.has(key) || !o.get(key).isJsonPrimitive() || !o.get(key).getAsJsonPrimitive().isNumber()) return null;
+        double d = o.get(key).getAsDouble();
+        if (d < 0 || d > 1_000_000 || d != Math.floor(d)) return null;
+        return (int) d;
+    }
+
+    static int utf8Length(String s) {
+        return s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+    }
+
     // ------------------------------------------------------------ client -> launcher
 
     private static final java.util.concurrent.atomic.AtomicLong IDS = new java.util.concurrent.atomic.AtomicLong();
@@ -249,6 +378,31 @@ public final class BridgeMessages {
         if (fps >= 0) o.addProperty("fps", fps);
         if (screen != null) o.addProperty("screen", limit(screen, 32));
         if (ping >= 0) o.addProperty("ping", Math.min(ping, 60_000));
+        return o;
+    }
+
+    /** pk.players.lookup for 1–100 UUIDs (dashed or not), or null when none is valid or there are too many. */
+    public static JsonObject playersLookup(String id, java.util.Collection<String> uuids) {
+        if (uuids == null || uuids.isEmpty() || uuids.size() > MAX_LOOKUP_UUIDS) return null;
+        JsonArray a = new JsonArray();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String u : uuids) {
+            if (!isUuid(u)) continue;
+            String n = u.replace("-", "").toLowerCase(java.util.Locale.ROOT);
+            if (seen.add(n)) a.add(n);
+        }
+        if (a.isEmpty()) return null;
+        JsonObject o = simple("pk.players.lookup");
+        o.addProperty("id", id);
+        o.add("uuids", a);
+        return o;
+    }
+
+    /** client.settings.set, or null when the object is missing or over 64 KiB. */
+    public static JsonObject clientSettingsSet(JsonObject settings) {
+        if (settings == null || utf8Length(settings.toString()) > MAX_SETTINGS_BYTES) return null;
+        JsonObject o = simple("client.settings.set");
+        o.add("settings", settings.deepCopy());
         return o;
     }
 

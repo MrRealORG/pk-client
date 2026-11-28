@@ -21,12 +21,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
- * Minimal PK Launcher bridge client (protocol 1). Smallest thing that connects; the full version is PkBridge.java.
+ * Minimal PK Launcher bridge client (protocol 2). Smallest thing that connects; the full version is PkBridge.java.
  * Only JDK + Gson (Minecraft already ships Gson). Network on a daemon thread; every message is handed to
  * {@code onMessage} through {@code gameThread} (pass {@code MinecraftClient.getInstance()::execute}).
  */
 public final class MiniBridge {
-    public static final int PROTOCOL = 1;
+    public static final int PROTOCOL = 2;
 
     private final Executor gameThread;
     private final Consumer<JsonObject> onMessage;
@@ -39,7 +39,7 @@ public final class MiniBridge {
     private volatile WebSocket ws;
     private volatile Set<String> features = Set.of();   // filled by hello.ok; empty = not connected
     private volatile boolean closed;
-    private long backoffMs = 2000;
+    private long backoffMs = 500;
     private int port;
     private String token;
 
@@ -94,7 +94,7 @@ public final class MiniBridge {
         if (closed || !reconnectPending.compareAndSet(false, true)) return;
         ws = null; features = Set.of();
         long wait = backoffMs;
-        backoffMs = Math.min(30_000, backoffMs * 2);   // 2 s, 4 s, 8 s ... 30 s
+        backoffMs = Math.min(10_000, backoffMs * 2);   // 0.5 s, 1 s, 2 s ... 10 s
         io.schedule(this::connect, wait, TimeUnit.MILLISECONDS);
     }
 
@@ -108,12 +108,15 @@ public final class MiniBridge {
             JsonArray arr = o.has("features") && o.get("features").isJsonArray() ? o.getAsJsonArray("features") : new JsonArray();
             arr.forEach(e -> f.add(e.getAsString()));
             features = Set.copyOf(f);
-            backoffMs = 2000;
+            backoffMs = 500;
             // Ask for everything the launcher offers. Answers arrive as normal messages.
             if (has("theme")) send(msg("theme.get"));
             if (has("profile")) send(msg("profile.get"));
             if (has("coins")) send(msg("coins.get"));
             if (has("party")) send(msg("party.get"));
+            // protocol 2: PK identity and the shared settings object
+            if (has("pk.profile")) send(msg("pk.profile.get"));
+            if (has("client.settings")) send(msg("client.settings.get"));
         }
         gameThread.execute(() -> onMessage.accept(o));   // unknown types: the consumer ignores them
     }
@@ -165,6 +168,12 @@ public final class MiniBridge {
         if (b.has("voice.control")) b.send(vc);
         JsonObject pc = msg("party.chat"); pc.addProperty("body", "gg from MiniBridge");
         if (b.has("party.chat")) b.send(pc);
+        if (b.has("pk.players")) {
+            JsonObject lk = msg("pk.players.lookup"); lk.addProperty("id", "l1");
+            JsonArray u = new JsonArray(); u.add("853c80ef3c3749fdaa49938b674adae6"); u.add("00000000000000000000000000000001");
+            lk.add("uuids", u);
+            b.send(lk);
+        }
         JsonObject ping = msg("ping"); ping.addProperty("id", "p1");
         b.send(ping);
         Thread.sleep(1500);

@@ -3,7 +3,7 @@
 PK Launcher bridge MOCK — lets you test PK Client's bridge without PK Launcher.
 
 Mirrors the real launcher server (PK-Launcher packages/app-lib/src/api/pk_bridge/{server,protocol}.rs,
-protocol 1): 127.0.0.1 only, path /pk-client, any Origin header refused, token in ?token= or X-PK-Token,
+protocol 2: pk.profile, pk.players.lookup, client.settings): 127.0.0.1 only, path /pk-client, any Origin header refused, token in ?token= or X-PK-Token,
 first message must be `hello` with the same token and client "pk-client" within 5 s, then `hello.ok`.
 Unknown types are ignored. It also pushes demo data so every in-game screen has something to show.
 
@@ -15,7 +15,9 @@ Then start the game with:
   -Dpk.bridge.port=<port> -Dpk.bridge.token=<token>     (or PK_BRIDGE_PORT / PK_BRIDGE_TOKEN env vars)
 
 Type into this terminal while the game is connected:
-  coins 1234 | party | noparty | speak <name> | chat <text> | theme <#RRGGBB> | quit
+  coins 1234 | party | noparty | speak <name> | chat <text> | theme <#RRGGBB>
+  pk signin|signout | role <owner|admin|mod|creator|member> | level <n> | settings <module> <on|off>
+  lookupfail on|off | quit
 """
 import functools
 import argparse, asyncio, base64, json, secrets, sys, time, struct, zlib
@@ -24,10 +26,11 @@ print = functools.partial(print, flush=True)
 
 from websockets.asyncio.server import serve
 
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 MIN_PROTOCOL_VERSION = 1
 FEATURES = ["profile", "skin.get", "skin.apply", "account.list", "account.switch", "theme", "news",
-            "quickjoin", "coins", "game.status", "party", "voice.control", "party.chat"]
+            "quickjoin", "coins", "game.status", "party", "voice.control", "party.chat",
+            "pk.profile", "pk.players", "client.settings"]
 VOICE_ACTIONS = {"mute", "unmute", "toggle_mute", "deafen", "undeafen", "toggle_deafen",
                  "ptt_down", "ptt_up", "mode_ptt", "mode_open"}
 REASON = {
@@ -38,7 +41,21 @@ REASON = {
     "unknown_account": "That account isn't saved in PK Launcher.",
     "bad_token": "PK Launcher didn't recognise this game.",
     "old_client": "Update PK Client to connect to this PK Launcher.",
+    "bad_settings": "Those PK Client settings couldn't be saved.",
+    "too_many": "Ask about at most 100 players at a time.",
+    "lookup_failed": "Couldn't reach PK servers to look up players. Try again soon.",
 }
+MAX_SETTINGS = 64 * 1024
+API = "https://pk-api.pklauncher.workers.dev"
+
+
+def norm_uuid(u):
+    """Dashed or undashed Minecraft UUID -> undashed lowercase, or None."""
+    if not isinstance(u, str): return None
+    h = u.replace("-", "").lower()
+    dashes = len(u) - len(h)
+    if len(h) != 32 or dashes not in (0, 4) or any(c not in "0123456789abcdef" for c in h): return None
+    return h
 
 
 def err(code, for_type, id_=None):
@@ -74,6 +91,31 @@ class Mock:
             {"name": "Rohxama", "host": False, "me": False, "speaking": False, "mic": "muted", "deafened": False, "screen": True},
         ]
         self.chat = [{"name": "Ayyan", "body": "join bedwars?", "ts": int(time.time() * 1000)}]
+        # ---- protocol 2 ----
+        self.pk_signed_in = True
+        self.pk = {"pkUsername": "PKDev_01", "role": "owner", "level": 7, "seasonLevel": 3, "badges": ["founder"],
+                   "skinUrl": f"{API}/v1/u/PKDev_01/skin", "skinPng": None, "slim": False,
+                   "mcUuid": self.accounts[0]["uuid"],
+                   "party": [
+                       {"pkUsername": "Ayyan_PK", "mcUuid": "853c80ef3c3749fdaa49938b674adae6", "mcName": "Ayyan", "role": "mod", "leader": True},
+                       {"pkUsername": "Rohxama", "mcUuid": "4566e69fc90748ee8d71d7ba5aa00d20", "mcName": "Rohxama", "role": "creator", "leader": False},
+                   ]}
+        # Minecraft UUID -> public PK player (what POST /v1/players/lookup would answer)
+        self.pk_players = {
+            "853c80ef3c3749fdaa49938b674adae6": {"pkUsername": "Ayyan_PK", "role": "mod", "level": 12, "slim": False,
+                                                 "skinUrl": f"{API}/v1/u/Ayyan_PK/skin"},
+            "4566e69fc90748ee8d71d7ba5aa00d20": {"pkUsername": "Rohxama", "role": "creator", "level": 4, "slim": True,
+                                                 "skinUrl": None},
+            "069a79f444e94726a5befca90e38aaf5": {"pkUsername": "NotchPK", "role": "admin", "level": 99, "slim": False,
+                                                 "skinUrl": None},
+        }
+        self.settings = {"version": 1, "preset": "pvp",
+                         "modules": {"fps_counter": {"enabled": True, "settings": {"showLow": True}},
+                                     "pk_nametags": {"enabled": True}},
+                         "keybinds": {"pk_menu": "RIGHT_SHIFT", "smooth_zoom": "C"},
+                         "hud": {"fps_counter": {"x": 0.02, "y": 0.03, "scale": 1.0, "enabled": True}}}
+        self.lookup_fail = False
+        self.lookups = 0
 
     # ---- launcher -> client payloads (shapes copied from protocol.rs / pk-client.js / party.js) ----
     def party_state(self):
@@ -91,7 +133,17 @@ class Mock:
             "quickjoin.list": {"type": "quickjoin.list", "servers": [{"name": "Hypixel", "address": "mc.hypixel.net"}]},
             "coins.get": {"type": "coins", "balance": self.coins},
             "party.get": self.party_state(),
+            "pk.profile.get": self.pk_profile(),
+            "client.settings.get": self.client_settings(),
         }.get(t)
+
+    def pk_profile(self, changed=False):
+        t = "pk.profile.changed" if changed else "pk.profile"
+        if not self.pk_signed_in: return {"type": t, "signedIn": False}
+        return {"type": t, "signedIn": True, **self.pk}
+
+    def client_settings(self):
+        return {"type": "client.settings", "settings": self.settings}
 
     async def push(self, msg):
         for ws in list(self.clients):
@@ -128,15 +180,17 @@ class Mock:
                                   "launcher": "pk-launcher", "launcherVersion": "mock-0.0.0",
                                   "instanceId": "mock-instance", "features": FEATURES}))
         self.clients.add(ws)
+        # the real launcher pushes the shared settings right after a game connects
+        await ws.send(json.dumps(self.client_settings()))
         try:
             async for raw in ws:
-                for reply in self.dispatch(raw):
+                for reply in self.dispatch(raw, ws):
                     await ws.send(json.dumps(reply))
         finally:
             self.clients.discard(ws)
             print("[mock] disconnected")
 
-    def dispatch(self, raw):
+    def dispatch(self, raw, sender=None):
         if len(raw) > 1024 * 1024: return []
         try: m = json.loads(raw)
         except Exception: return []
@@ -189,6 +243,30 @@ class Mock:
             self.chat.append({"name": "PKDev", "body": body, "ts": int(time.time() * 1000)})
             asyncio.get_event_loop().create_task(self.push(self.party_state()))
             return []
+        if t == "pk.players.lookup":
+            uuids = m.get("uuids")
+            if not isinstance(uuids, list) or not uuids: return [err("bad_uuid", t, id_)]
+            if len(uuids) > 100: return [err("too_many", t, id_)]
+            asked = []
+            for u in uuids:
+                n = norm_uuid(u)
+                if n and n not in asked: asked.append(n)
+            if not asked: return [err("bad_uuid", t, id_)]
+            self.lookups += 1
+            print(f"[mock] pk.players.lookup {len(asked)} uuids (request {self.lookups})")
+            if self.lookup_fail: return [err("lookup_failed", t, id_)]
+            players = [{"uuid": u, **self.pk_players[u]} for u in asked if u in self.pk_players]
+            return [{"type": "pk.players", **({"id": id_} if id_ else {}), "players": players}]
+        if t == "client.settings.set":
+            st = m.get("settings")
+            if not isinstance(st, dict) or len(json.dumps(st).encode()) > MAX_SETTINGS: return [err("bad_settings", t, id_)]
+            self.settings = st
+            print(f"[mock] client.settings.set {json.dumps(st, sort_keys=True)}")
+            # no echo to the sender; every other running game gets the new object
+            for ws in list(self.clients):
+                if ws is not sender:
+                    asyncio.get_event_loop().create_task(ws.send(json.dumps(self.client_settings())))
+            return []
         return []  # unknown types are ignored on purpose
 
     async def console(self):
@@ -206,7 +284,16 @@ class Mock:
                 await self.push(self.party_state())
             elif cmd == "chat": self.chat.append({"name": "Ayyan", "body": arg, "ts": int(time.time() * 1000)}); await self.push(self.party_state())
             elif cmd == "theme": self.theme["tokens"]["accent"] = arg; await self.push(dict(type="theme.changed", **self.theme))
-            else: print("commands: coins N | party | noparty | speak NAME | chat TEXT | theme #RRGGBB | quit")
+            elif cmd == "pk": self.pk_signed_in = arg != "signout"; await self.push(self.pk_profile(True))
+            elif cmd == "role": self.pk["role"] = arg; await self.push(self.pk_profile(True))
+            elif cmd == "level": self.pk["level"] = int(arg or 0); await self.push(self.pk_profile(True))
+            elif cmd == "settings":
+                mod, _, val = arg.partition(" ")
+                self.settings.setdefault("modules", {})[mod] = {"enabled": val != "off"}
+                await self.push(self.client_settings())
+            elif cmd == "lookupfail": self.lookup_fail = arg != "off"; print(f"[mock] lookupfail={self.lookup_fail}")
+            else: print("commands: coins N | party | noparty | speak NAME | chat TEXT | theme #RRGGBB | pk signin|signout |"
+                        " role R | level N | settings MODULE on|off | lookupfail on|off | quit")
 
 
 async def main():

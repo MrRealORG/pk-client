@@ -22,7 +22,8 @@ import java.util.function.Consumer;
 /**
  * Client side of the PK Launcher bridge: a WebSocket to 127.0.0.1 on the port and one-time token the launcher
  * passes at launch (-Dpk.bridge.port / -Dpk.bridge.token, or PK_BRIDGE_PORT / PK_BRIDGE_TOKEN).
- * All network work is on a daemon thread; every callback is posted to the game thread through {@code gameThread}.
+ * Protocol 2: hello within 5 s of the socket opening, CONNECTED only after hello.ok, reconnect backoff 0.5 s doubling
+ * to 10 s. All network work is on a daemon thread; every callback is posted to the game thread through {@code gameThread}.
  * When the launcher isn't there, PK Client keeps working and features that need it say so.
  * Protocol: docs/BRIDGE.md. No Microsoft/Minecraft access tokens ever come over this connection.
  *
@@ -32,6 +33,15 @@ public final class PkBridge {
     private static final Logger LOG = LoggerFactory.getLogger("PK Client");
 
     public enum State { NOT_LAUNCHED_BY_PK, CONNECTING, CONNECTED, DISCONNECTED }
+
+    /** What the PK Menu chip shows: CONNECTED once the launcher answered hello, else OFFLINE. */
+    public enum Status { CONNECTED, OFFLINE }
+
+    /** First reconnect wait; doubles up to {@link #MAX_BACKOFF_MS}. */
+    public static final long MIN_BACKOFF_MS = 500;
+    public static final long MAX_BACKOFF_MS = 10_000;
+    /** The launcher must answer hello within this, else the socket is dropped and retried. */
+    public static final long HELLO_TIMEOUT_MS = 5_000;
 
     public interface Listener {
         void onTheme(BridgeMessages.Theme theme);
@@ -51,6 +61,14 @@ public final class PkBridge {
         default void onError(BridgeMessages.ErrorMsg error) {}
         /** PK Party state from the launcher (voice runs in the launcher; this feeds the in-game overlay). */
         default void onParty(BridgeMessages.PartyState party) {}
+        /** skin.changed only (the player changed their Minecraft skin through the launcher); also sent to onSkin. */
+        default void onSkinChanged(BridgeMessages.Skin skin) {}
+        /** pk.profile / pk.profile.changed (protocol 2). Signed out = {@link BridgeMessages.PkProfile#SIGNED_OUT}. */
+        default void onPkProfile(BridgeMessages.PkProfile profile) {}
+        /** pk.players answer to {@link #lookupPlayers} (protocol 2). */
+        default void onPkPlayers(BridgeMessages.PkPlayers players) {}
+        /** client.settings from the launcher (protocol 2). Apply it; never echo it back. */
+        default void onClientSettings(JsonObject settings) {}
     }
 
     private final Executor gameThread;
@@ -70,7 +88,9 @@ public final class PkBridge {
     private volatile boolean closed;
     private int port;
     private String token;
-    private volatile long backoffMs = 2000;
+    private volatile long backoffMs = MIN_BACKOFF_MS;
+    private volatile boolean refused;   // launcher said old_client: retrying can't help
+    private volatile BridgeMessages.ErrorMsg lastError;
     private final java.util.concurrent.atomic.AtomicBoolean reconnectPending = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     public PkBridge(Executor gameThread, Listener listener, String clientVersion, String mcVersion) {
@@ -83,6 +103,18 @@ public final class PkBridge {
     public State state() { return state; }
 
     public boolean isConnected() { return state == State.CONNECTED; }
+
+    /** CONNECTED / OFFLINE for the PK Menu chip. Safe from any thread. */
+    public Status status() { return state == State.CONNECTED ? Status.CONNECTED : Status.OFFLINE; }
+
+    /** Last error the launcher sent (plain words in {@code message()}), or null. */
+    public BridgeMessages.ErrorMsg lastError() { return lastError; }
+
+    /** Next reconnect wait in ms (for tests and the status page). */
+    long backoffMs() { return backoffMs; }
+
+    /** Backoff after {@code current}: doubles, capped at 10 s. */
+    static long nextBackoff(long current) { return Math.min(MAX_BACKOFF_MS, Math.max(MIN_BACKOFF_MS, current * 2)); }
 
     /** The launcher's hello.ok, or null before it arrives / with an older launcher. */
     public BridgeMessages.HelloOk hello() { return hello; }
@@ -126,7 +158,7 @@ public final class PkBridge {
     }
 
     private void connect() {
-        if (closed) return;
+        if (closed || refused) return;
         reconnectPending.set(false);
         setState(State.CONNECTING);
         URI uri = URI.create("ws://127.0.0.1:" + port + "/pk-client?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8));
@@ -147,8 +179,9 @@ public final class PkBridge {
         socket = null;
         if (closed) return;
         setState(State.DISCONNECTED);
+        if (refused) return;
         long wait = backoffMs;
-        backoffMs = Math.min(30_000, backoffMs * 2);
+        backoffMs = nextBackoff(backoffMs);
         scheduler.schedule(this::connect, wait, TimeUnit.MILLISECONDS);
     }
 
@@ -191,6 +224,32 @@ public final class PkBridge {
         return id;
     }
 
+    /**
+     * Asks the launcher which of these Minecraft UUIDs are PK players (1–100). Returns the request id, or null when
+     * the launcher can't (offline / older launcher) or the list is empty or too long. Answer: {@link Listener#onPkPlayers}.
+     */
+    public String lookupPlayers(java.util.Collection<String> uuids) {
+        if (!hasFeature("pk.players")) return null;
+        String id = BridgeMessages.nextId();
+        JsonObject m = BridgeMessages.playersLookup(id, uuids);
+        if (m == null) return null;
+        send(m);
+        return id;
+    }
+
+    /** Sends the shared PK Client settings object (client.settings.set). False when the launcher can't take it. */
+    public boolean sendClientSettings(JsonObject settings) {
+        if (!hasFeature("client.settings")) return false;
+        JsonObject m = BridgeMessages.clientSettingsSet(settings);
+        if (m == null) return false;
+        send(m);
+        return true;
+    }
+
+    public void requestPkProfile() { send(simple("pk.profile.get")); }
+
+    public void requestClientSettings() { send(simple("client.settings.get")); }
+
     public void sendGameStatus(String server, int fps, String screen) {
         sendGameStatus(server, fps, screen, -1);
     }
@@ -221,6 +280,10 @@ public final class PkBridge {
         if (ws != null) ws.sendClose(WebSocket.NORMAL_CLOSURE, "game closing");
         scheduler.shutdownNow();
     }
+
+    /** Asked right after hello.ok (docs/BRIDGE.md §4), in this order. */
+    static final List<String> INITIAL_REQUESTS = List.of("profile.get", "pk.profile.get", "theme.get", "coins.get",
+            "news.list", "quickjoin.list", "client.settings.get", "skin.get");
 
     private static JsonObject simple(String type) {
         JsonObject o = new JsonObject();
@@ -256,15 +319,35 @@ public final class PkBridge {
             }
             case "skin", "skin.changed" -> {
                 BridgeMessages.Skin sk = BridgeMessages.skin(o);
-                if (sk != null) gameThread.execute(() -> listener.onSkin(sk));
+                boolean changed = "skin.changed".equals(BridgeMessages.type(o));
+                if (sk != null) gameThread.execute(() -> {
+                    listener.onSkin(sk);
+                    if (changed) listener.onSkinChanged(sk);
+                });
             }
             case "hello.ok" -> {
                 BridgeMessages.HelloOk h = BridgeMessages.helloOk(o);
+                backoffMs = MIN_BACKOFF_MS;
+                lastError = null;
+                setState(State.CONNECTED);
                 hello = h;
-                if (h.has("profile")) send(simple("profile.get"));
+                gameThread.execute(() -> listener.onHello(h));
+                // Everything the game shows, asked once per connection. Pushes keep it live afterwards.
+                for (String t : INITIAL_REQUESTS) send(simple(t));
                 if (h.has("account.list")) send(simple("account.list"));
                 if (h.has("party")) send(simple("party.get"));
-                gameThread.execute(() -> listener.onHello(h));
+            }
+            case "pk.profile", "pk.profile.changed" -> {
+                BridgeMessages.PkProfile p = BridgeMessages.pkProfile(o);
+                gameThread.execute(() -> listener.onPkProfile(p));
+            }
+            case "pk.players" -> {
+                BridgeMessages.PkPlayers p = BridgeMessages.pkPlayers(o);
+                gameThread.execute(() -> listener.onPkPlayers(p));
+            }
+            case "client.settings" -> {
+                JsonObject cs = BridgeMessages.clientSettings(o);
+                if (cs != null) gameThread.execute(() -> listener.onClientSettings(cs));
             }
             case "profile" -> {
                 BridgeMessages.Profile p = BridgeMessages.profile(o);
@@ -289,6 +372,8 @@ public final class PkBridge {
             }
             case "error" -> {
                 BridgeMessages.ErrorMsg e = BridgeMessages.error(o);
+                lastError = e;
+                if ("old_client".equals(e.code())) refused = true;
                 gameThread.execute(() -> listener.onError(e));
             }
             default -> { /* unknown messages are ignored on purpose (newer launcher) */ }
@@ -301,15 +386,15 @@ public final class PkBridge {
         @Override
         public void onOpen(WebSocket ws) {
             socket = ws;
-            backoffMs = 2000;
-            state = State.CONNECTED;
-            gameThread.execute(() -> listener.onState(State.CONNECTED));
+            // Stay CONNECTING until hello.ok: only then does the launcher accept requests.
             ws.sendText(BridgeMessages.hello(token, clientVersion, mcVersion).toString(), true);
-            ws.sendText(simple("theme.get").toString(), true);
-            ws.sendText(simple("news.list").toString(), true);
-            ws.sendText(simple("quickjoin.list").toString(), true);
-            ws.sendText(simple("skin.get").toString(), true);
-            ws.sendText(simple("coins.get").toString(), true);
+            scheduler.schedule(() -> {
+                if (socket == ws && state != State.CONNECTED && !closed) {
+                    LOG.debug("PK Launcher did not answer hello in time; retrying");
+                    ws.abort();
+                    scheduleReconnect();
+                }
+            }, HELLO_TIMEOUT_MS, TimeUnit.MILLISECONDS);
             ws.request(1);
         }
 
@@ -332,14 +417,14 @@ public final class PkBridge {
 
         @Override
         public CompletionStage<?> onClose(WebSocket ws, int statusCode, String reason) {
-            scheduleReconnect();
+            if (socket == ws) scheduleReconnect();
             return null;
         }
 
         @Override
         public void onError(WebSocket ws, Throwable error) {
             LOG.debug("PK bridge error: {}", error.toString());
-            scheduleReconnect();
+            if (socket == ws) scheduleReconnect();
         }
     }
 }

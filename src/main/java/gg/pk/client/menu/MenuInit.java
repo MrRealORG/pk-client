@@ -15,8 +15,9 @@ public final class MenuInit {
     private MenuInit() {}
 
     public static void init() {
-        // Until the protocol-2 bridge installs its own, the status chip follows the existing bridge connection.
+        // Status chip, profile corner, party HUD and settings sync read the protocol-2 bridge (gg.pk.client.pk.Pk).
         PkLink.setBridgeStatusIfUnset(PkClient::launcherConnected);
+        PkLinkWiring.install();
 
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (!overlay) AutoGG.onGameMessage(message.getString());

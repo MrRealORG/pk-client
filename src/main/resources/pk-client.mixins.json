@@ -22,7 +22,13 @@
     "GameMenuInvoker",
     "OverlayLookPkMixin",
     "WaterFogPkMixin",
-    "ItemPhysicsPkMixin"
+    "ItemPhysicsPkMixin",
+    "PlayerEntityRenderStatePkMixin",
+    "PlayerEntityRendererPkMixin",
+    "PlayerListHudPkMixin",
+    "PlayerListEntryPkMixin",
+    "PartyOutlinePkMixin",
+    "PartyOutlineColorPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1
