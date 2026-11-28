@@ -37,18 +37,64 @@ public final class PkFont {
         return BOLD[Math.max(1, Math.min(BOLD.length - 1, Math.round(guiScale() * scale)))];
     }
 
-    public static Text ui(String s) { return Text.literal(s).setStyle(Style.EMPTY.withFont(uiId())); }
+    // Render-path caches: styled Text and widths per string, so the HUD and menus allocate nothing per frame for
+    // text they have drawn before. Cleared when the GUI scale (and with it the rasterised font) changes.
+    private static final gg.pk.client.util.BoundedCache<String, Text> UI_T = new gg.pk.client.util.BoundedCache<>(2048);
+    private static final gg.pk.client.util.BoundedCache<String, Text> BOLD_T = new gg.pk.client.util.BoundedCache<>(1024);
+    private static final gg.pk.client.util.BoundedCache<String, Text> BLOCK_T = new gg.pk.client.util.BoundedCache<>(1024);
+    private static final gg.pk.client.util.BoundedCache<String, Integer> UI_W = new gg.pk.client.util.BoundedCache<>(2048);
+    private static final gg.pk.client.util.BoundedCache<String, Integer> BOLD_W = new gg.pk.client.util.BoundedCache<>(1024);
+    private static final gg.pk.client.util.BoundedCache<String, Integer> BLOCK_W = new gg.pk.client.util.BoundedCache<>(1024);
+    private static int cachedScale = -1;
 
-    public static Text bold(String s) { return Text.literal(s).setStyle(Style.EMPTY.withFont(boldId(1f))); }
+    private static void checkScale() {
+        int s = guiScale();
+        if (s != cachedScale) {
+            cachedScale = s;
+            UI_T.clear(); BOLD_T.clear(); BLOCK_T.clear(); UI_W.clear(); BOLD_W.clear(); BLOCK_W.clear();
+        }
+    }
+
+    public static Text ui(String s) {
+        checkScale();
+        Text t = UI_T.get(s);
+        if (t == null) { t = Text.literal(s).setStyle(Style.EMPTY.withFont(uiId())); UI_T.put(s, t); }
+        return t;
+    }
+
+    public static Text bold(String s) {
+        checkScale();
+        Text t = BOLD_T.get(s);
+        if (t == null) { t = Text.literal(s).setStyle(Style.EMPTY.withFont(boldId(1f))); BOLD_T.put(s, t); }
+        return t;
+    }
 
     /** PK Blockletter: uppercase pixel letters, like the launcher's buttons and section labels. */
-    public static Text block(String s) { return Text.literal(s.toUpperCase(Locale.ROOT)).setStyle(Style.EMPTY.withFont(BLOCK)); }
+    public static Text block(String s) {
+        Text t = BLOCK_T.get(s);
+        if (t == null) { t = Text.literal(s.toUpperCase(Locale.ROOT)).setStyle(Style.EMPTY.withFont(BLOCK)); BLOCK_T.put(s, t); }
+        return t;
+    }
 
-    public static int width(TextRenderer tr, String s) { return tr.getWidth(ui(s)); }
+    public static int width(TextRenderer tr, String s) {
+        Text t = ui(s);
+        Integer w = UI_W.get(s);
+        if (w == null) { w = tr.getWidth(t); UI_W.put(s, w); }
+        return w;
+    }
 
-    public static int boldWidth(TextRenderer tr, String s) { return tr.getWidth(bold(s)); }
+    public static int boldWidth(TextRenderer tr, String s) {
+        Text t = bold(s);
+        Integer w = BOLD_W.get(s);
+        if (w == null) { w = tr.getWidth(t); BOLD_W.put(s, w); }
+        return w;
+    }
 
-    public static int blockWidth(TextRenderer tr, String s) { return tr.getWidth(block(s)); }
+    public static int blockWidth(TextRenderer tr, String s) {
+        Integer w = BLOCK_W.get(s);
+        if (w == null) { w = tr.getWidth(block(s)); BLOCK_W.put(s, w); }
+        return w;
+    }
 
     public static void draw(DrawContext ctx, TextRenderer tr, String s, int x, int y, int color) {
         if ((color >>> 24) < 4) return;

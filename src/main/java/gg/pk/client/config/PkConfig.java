@@ -95,7 +95,8 @@ public final class PkConfig {
     public boolean zoom = true;
     public boolean zoomScroll = true;
     public boolean freelook = true;
-    public boolean freelookServers = true;
+    /** Freelook on multiplayer servers: off by default (some servers dislike it), the player may turn it on. */
+    public boolean freelookServers = false;
     public boolean fullbright = false;
     // Waypoints
     public boolean screenshotGallery = true;
@@ -114,6 +115,35 @@ public final class PkConfig {
     public boolean chatMention = true;
     /** HUD size in percent of the GUI scale. */
     public int hudScale = 100;
+
+    // ---- PK Menu v2 (feat/menu-v2)
+    /** Module ids pinned to the favourites row of the PK Menu, in order. */
+    public java.util.List<String> favourites = new java.util.ArrayList<>(java.util.List.of("fps", "keystrokes", "crosshair", "zoom"));
+    /** The first-launch playstyle picker has been answered (or skipped). */
+    public boolean firstLaunchDone = false;
+    /** Last playstyle preset applied: pvp, survival, builder, performance, or empty. */
+    public String playstyle = "";
+    /** Last HUD layout preset applied in the HUD editor (pvp, survival, minimal, streamer) or empty. */
+    public String hudPreset = "";
+    /** HUD editor: snap dragged items to a grid. */
+    public boolean hudGrid = true;
+    public int hudGridSize = 4;
+    /** Party HUD element (members + who is speaking), fed by the launcher bridge. */
+    public boolean hudParty = true;
+    /** Coordinates box also shows the biome line. */
+    public boolean coordsBiome = true;
+    /** Crosshair opens up while you move and right after you attack. */
+    public boolean crosshairDynamic = false;
+    /** Low fire: the first-person fire overlay sits lower. */
+    public boolean lowFire = false;
+    public int lowFireAmount = 40;   // % pushed down
+    /** Clear water: longer view distance under water, no underwater texture overlay. */
+    public boolean clearWater = false;
+    /** Item physics: dropped items lie flat and stop spinning (look only). */
+    public boolean itemPhysics = false;
+    /** Auto GG: says your message once when a game you are in ends (servers only, rate limited). */
+    public boolean autoGG = false;
+    public String autoGGText = "gg";
 
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
@@ -177,6 +207,17 @@ public final class PkConfig {
         if (gg.pk.client.util.Colors.parseHex(hitColor) == null) hitColor = "#F2333F";
         filterContrast = clamp(filterContrast, 50, 150);
         filterBrightness = clamp(filterBrightness, 50, 150);
+        if (favourites == null) favourites = new java.util.ArrayList<>();
+        favourites = new java.util.ArrayList<>(favourites.stream().filter(java.util.Objects::nonNull)
+                .filter(f -> f.matches("[a-z0-9_]{1,32}")).distinct().limit(12).toList());
+        if (playstyle == null || !PLAYSTYLES.contains(playstyle)) playstyle = "";
+        if (hudPreset == null || !HUD_PRESETS.contains(hudPreset)) hudPreset = "";
+        hudGridSize = clamp(hudGridSize, 2, 16);
+        lowFireAmount = clamp(lowFireAmount, 0, 80);
+        if (autoGGText == null || autoGGText.isBlank()) autoGGText = "gg";
+        autoGGText = autoGGText.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (autoGGText.length() > 32) autoGGText = autoGGText.substring(0, 32);
+        if (autoGGText.isEmpty() || autoGGText.startsWith("/")) autoGGText = "gg";   // never a command
         if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";
         if (customBackground == null || (!customBackground.isEmpty() && gg.pk.client.util.Colors.parseHex(customBackground) == null)) customBackground = "";
     }
@@ -188,18 +229,27 @@ public final class PkConfig {
         try {
             Files.createDirectories(path.getParent());
             Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+            String json = GSON.toJson(c);
             try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                GSON.toJson(c, w);
+                w.write(json);
             }
             try {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
             }
+            // tell the launcher bridge (settings sync, protocol 2); a no-op until the bridge installs a hook
+            gg.pk.client.link.PkLink.settingsChanged(json);
         } catch (IOException e) {
             LOG.warn("PK Client settings could not be saved", e);
         }
     }
+
+    /** Serialises the current settings (what save() writes). */
+    public static synchronized String toJson() { return GSON.toJson(get()); }
+
+    public static final java.util.Set<String> PLAYSTYLES = java.util.Set.of("pvp", "survival", "builder", "performance");
+    public static final java.util.Set<String> HUD_PRESETS = java.util.Set.of("pvp", "survival", "minimal", "streamer");
 
     /** Every lobby widget id the game knows. Unknown ids in the file are dropped. */
     public static final java.util.Set<String> LOBBY_WIDGET_IDS =

@@ -4,9 +4,7 @@ import gg.pk.client.config.PkConfig;
 import gg.pk.client.hud.HudElement;
 import gg.pk.client.hud.HudLayout;
 import gg.pk.client.theme.PkTheme;
-import gg.pk.client.ui.PkButton;
 import gg.pk.client.ui.PkFont;
-import gg.pk.client.ui.Round;
 import gg.pk.client.util.Colors;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -42,19 +40,47 @@ public class HudEditorScreen extends Screen {
     @Override
     protected void init() {
         TextRenderer tr = textRenderer;
-        int bw1 = PkFont.width(tr, "Items") + 18, bw2 = PkFont.width(tr, "Reset") + 18, bw3 = PkFont.width(tr, "Done") + 22;
-        int total = bw1 + bw2 + bw3 + 8;
-        int x = (width - total) / 2, y = height / 2 + 12;
-        addDrawableChild(new PkButton(x, y, bw1, 18, "Items", PkButton.Style.SECONDARY, () -> itemsOpen = !itemsOpen));
-        addDrawableChild(new PkButton(x + bw1 + 4, y, bw2, 18, "Reset", PkButton.Style.SECONDARY, () -> { HudLayout.reset(); PkConfig.save(); selected = null; }));
-        addDrawableChild(new PkButton(x + bw1 + bw2 + 8, y, bw3, 18, "Done", PkButton.Style.PRIMARY, this::close));
+        // row 1: items, grid, reset, done   row 2: layout presets
+        String grid = PkConfig.get().hudGrid ? "GRID ON" : "GRID OFF";
+        String[] l1 = {"ITEMS", grid, "RESET", "DONE"};
+        int[] w1 = new int[l1.length];
+        int total = 0;
+        for (int i = 0; i < l1.length; i++) { w1[i] = PkFont.blockWidth(tr, l1[i]) + 16; total += w1[i] + 4; }
+        int x = (width - total + 4) / 2, y = height / 2 + 6;
+        Runnable[] act = {
+                () -> itemsOpen = !itemsOpen,
+                () -> { PkConfig.get().hudGrid = !PkConfig.get().hudGrid; PkConfig.save(); clearAndInit(); },
+                () -> { HudLayout.reset(); PkConfig.get().hudPreset = ""; PkConfig.save(); selected = null; },
+                this::close};
+        for (int i = 0; i < l1.length; i++) {
+            addDrawableChild(new gg.pk.client.ui.PixelButton(x, y, w1[i], 18, l1[i], i == 3, act[i]));
+            x += w1[i] + 4;
+        }
+        var presets = gg.pk.client.hud.HudPresets.ALL;
+        int pw = 0;
+        for (var p : presets) pw += PkFont.blockWidth(tr, p.title().toUpperCase(java.util.Locale.ROOT)) + 16 + 4;
+        x = (width - pw + 4) / 2;
+        int y2 = y + 24;
+        for (var p : presets) {
+            String t = p.title().toUpperCase(java.util.Locale.ROOT);
+            int bw = PkFont.blockWidth(tr, t) + 16;
+            boolean cur = p.id().equals(PkConfig.get().hudPreset);
+            addDrawableChild(new gg.pk.client.ui.PixelButton(x, y2, bw, 18, t, cur, () -> {
+                gg.pk.client.hud.HudPresets.apply(p);
+                PkConfig.save();
+                gg.pk.client.hud.PkHud.markDirty();
+                selected = null;
+                clearAndInit();
+            }));
+            x += bw + 4;
+        }
         listW = 150;
         listX = (width - listW) / 2;
-        listY = y + 24;
+        listY = y2 + 24;
     }
 
     private void refresh() {
-        if (client == null || client.player == null) { placed = List.of(); return; }
+        if (client == null) { placed = List.of(); return; }
         List<HudLayout.Placed> now = HudLayout.place(client, width, height, true);
         if (drag != null) {
             List<HudLayout.Placed> merged = new ArrayList<>();
@@ -66,8 +92,12 @@ public class HudEditorScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fill(0, 0, width, height, 0x55000000);
-        // faint centre cross so items can be lined up by eye
+        ctx.fill(0, 0, width, height, client != null && client.world != null ? 0x55000000 : 0xFF121316);
+        // grid (when snapping to it) and a faint centre cross so items can be lined up by eye
+        if (PkConfig.get().hudGrid) {
+            int g = PkConfig.get().hudGridSize * 4, dot = 0x22FFFFFF;
+            for (int gx = 0; gx < width; gx += g) for (int gy = 0; gy < height; gy += g) ctx.fill(gx, gy, gx + 1, gy + 1, dot);
+        }
         int line = Colors.withAlpha(0xFFF3F1EE, 0.08f);
         ctx.fill(width / 2, 0, width / 2 + 1, height, line);
         ctx.fill(0, height / 2, width, height / 2 + 1, line);
@@ -79,14 +109,18 @@ public class HudEditorScreen extends Screen {
         TextRenderer tr = textRenderer;
         renderBackground(ctx, mouseX, mouseY, delta);
         // title card in the middle
-        String title = "HUD editor";
-        String hint = "Drag to move \u00b7 Scroll to resize \u00b7 Right-click to hide";
-        int tw = PkFont.boldWidth(tr, title), hw = PkFont.width(tr, hint);
-        int cw = Math.max(hw, 150) + 24, cy = height / 2 - 30;
-        Round.fill(ctx, (width - cw) / 2f, cy, cw, 70, 8, 0xEE141518);
-        Round.outline(ctx, (width - cw) / 2f, cy, cw, 70, 8, 0xFF2E3137);
-        PkFont.drawBold(ctx, tr, title, (width - tw) / 2, cy + 8, 0xFFF3F1EE);
-        PkFont.draw(ctx, tr, hint, (width - hw) / 2, cy + 22, 0xFFA3A6AD);
+        String title = "HUD EDITOR";
+        String hint = "Drag to move \u00b7 Scroll or drag the corner to resize \u00b7 Shift = no snap \u00b7 Right-click hides";
+        int tw = PkFont.blockWidth(tr, title) * 2, hw = PkFont.width(tr, hint);
+        int cw = Math.max(hw, 260) + 24, cy = height / 2 - 40;
+        gg.pk.client.ui.Pixel.panel(ctx, (width - cw) / 2, cy, cw, 92, gg.pk.client.ui.Pixel.PANEL);
+        gg.pk.client.ui.Pixel.rect(ctx, (width - cw) / 2 + 2, cy, cw - 4, 2, PkTheme.accent());
+        gg.pk.client.ui.Pixel.heading(ctx, tr, title, (width - tw) / 2, cy + 8, 2, 0xFFFFFFFF);
+        PkFont.draw(ctx, tr, hint, (width - hw) / 2, cy + 30, 0xFF8E8F9D);
+        if (client.player == null) {
+            String nw = "Join a world to see your real HUD here.";
+            PkFont.draw(ctx, tr, nw, (width - PkFont.width(tr, nw)) / 2, cy - 14, 0xFFF5C02E);
+        }
         for (var d : this.children()) if (d instanceof net.minecraft.client.gui.Drawable dr) dr.render(ctx, mouseX, mouseY, delta);
 
 
@@ -96,14 +130,14 @@ public class HudEditorScreen extends Screen {
             HudLayout.draw(ctx, client, p, true);
             boolean hot = p == hover || p.e() == selected;
             int col = hot ? PkTheme.accent() : Colors.withAlpha(0xFFF3F1EE, 0.35f);
-            Round.outline(ctx, p.x() - 1, p.y() - 1, p.sw() + 2, p.sh() + 2, 3, col);
+            gg.pk.client.ui.Pixel.frame(ctx, (int) p.x() - 1, (int) p.y() - 1, (int) Math.ceil(p.sw()) + 2, (int) Math.ceil(p.sh()) + 2, col);
             if (hot) {
                 ctx.fill((int) p.right() - 3, (int) p.bottom() - 3, (int) p.right() + 2, (int) p.bottom() + 2, PkTheme.accent());
                 String tag = p.e().title + "  " + Math.round(p.s() / HudLayout.globalScale() * 100) + "%";
                 int tagW = PkFont.width(tr, tag) + 8;
                 float ty = p.y() - 13 >= 0 ? p.y() - 13 : p.bottom() + 3;
                 float tx = Math.min(Math.max(0, p.x()), width - tagW);
-                Round.fill(ctx, tx, ty, tagW, 11, 2, PkTheme.accent());
+                gg.pk.client.ui.Pixel.rect(ctx, (int) tx, (int) ty, tagW, 11, PkTheme.accent());
                 PkFont.draw(ctx, tr, tag, (int) tx + 4, (int) ty + 2, 0xFFFFFFFF);
             }
         }
@@ -118,19 +152,17 @@ public class HudEditorScreen extends Screen {
         int h = all.length * listRowH + 8;
         int y = Math.min(listY, height - h - 4);
         listY = Math.max(4, y);
-        Round.fill(ctx, listX, listY, listW, h, 6, 0xF0141518);
-        Round.outline(ctx, listX, listY, listW, h, 6, 0xFF2E3137);
+        gg.pk.client.ui.Pixel.panel(ctx, listX, listY, listW, h, gg.pk.client.ui.Pixel.PANEL);
         for (int i = 0; i < all.length; i++) {
             HudElement e = all[i];
             int ry = listY + 4 + i * listRowH;
             boolean hot = mx >= listX && mx < listX + listW && my >= ry && my < ry + listRowH;
-            if (hot) Round.fill(ctx, listX + 3, ry, listW - 6, listRowH, 3, 0xFF25282D);
+            if (hot) gg.pk.client.ui.Pixel.rect(ctx, listX + 3, ry, listW - 6, listRowH, 0xFF25272D);
             PkFont.draw(ctx, tr, e.title, listX + 10, ry + 4, 0xFFF3F1EE);
             // switch
             int sx = listX + listW - 30, sy = ry + 3;
             boolean on = e.enabled();
-            Round.fill(ctx, sx, sy, 20, 10, 5, on ? PkTheme.accent() : 0xFF3A3D44);
-            Round.fill(ctx, on ? sx + 11 : sx + 1, sy + 1, 8, 8, 4, 0xFFF3F1EE);
+            gg.pk.client.ui.Pixel.toggle(ctx, sx, sy, on, on ? 1f : 0f);
         }
     }
 
@@ -190,46 +222,26 @@ public class HudEditorScreen extends Screen {
         if (resizing) {
             float want = (float) Math.max(8, mx - drag.x()) / drag.w();
             float g = HudLayout.globalScale();
-            float own = HudLayout.clampScale(Math.round(want / g * 20f) / 20f);
+            float own = HudLayout.clampScale(Math.round(want / g * 10f) / 10f);
             drag = drag.scaled(own * g);
             return true;
         }
         float nx = (float) (mx - grabX), ny = (float) (my - grabY);
         guideX = guideY = null;
         if (!hasShiftDown()) {
-            float[] sx = snap(nx, drag.sw(), width, true);
-            float[] sy = snap(ny, drag.sh(), height, false);
-            nx = sx[0];
-            ny = sy[0];
-            if (!Float.isNaN(sx[1])) guideX = sx[1];
-            if (!Float.isNaN(sy[1])) guideY = sy[1];
+            List<float[]> others = new ArrayList<>();
+            for (HudLayout.Placed o : placed) if (o.e() != drag.e()) others.add(gg.pk.client.hud.HudSnap.box(o.x(), o.y(), o.sw(), o.sh()));
+            int grid = PkConfig.get().hudGrid ? PkConfig.get().hudGridSize : 0;
+            var r = gg.pk.client.hud.HudSnap.snap(nx, ny, drag.sw(), drag.sh(), width, height, others, grid, SNAP, HudLayout.MARGIN, HudLayout.GAP);
+            nx = r.x();
+            ny = r.y();
+            if (!Float.isNaN(r.guideX())) guideX = r.guideX();
+            if (!Float.isNaN(r.guideY())) guideY = r.guideY();
         }
         nx = Math.max(0, Math.min(width - drag.sw(), nx));
         ny = Math.max(0, Math.min(height - drag.sh(), ny));
         drag = drag.at(nx, ny);
         return true;
-    }
-
-    /** Returns {snapped position, guide line or NaN}. */
-    private float[] snap(float pos, float size, int screen, boolean xAxis) {
-        List<float[]> targets = new ArrayList<>();   // {position, guide}
-        targets.add(new float[]{HudLayout.MARGIN, HudLayout.MARGIN});
-        targets.add(new float[]{screen - HudLayout.MARGIN - size, screen - HudLayout.MARGIN});
-        targets.add(new float[]{(screen - size) / 2f, screen / 2f});
-        for (HudLayout.Placed o : placed) {
-            if (o.e() == drag.e()) continue;
-            float a = xAxis ? o.x() : o.y(), b = xAxis ? o.right() : o.bottom();
-            targets.add(new float[]{a, a});                               // same start
-            targets.add(new float[]{b - size, b});                        // same end
-            targets.add(new float[]{b + HudLayout.GAP, b});               // right after
-            targets.add(new float[]{a - size - HudLayout.GAP, a});        // right before
-        }
-        float best = Float.NaN, guide = Float.NaN, dist = SNAP + 0.001f;
-        for (float[] t : targets) {
-            float d = Math.abs(t[0] - pos);
-            if (d < dist) { dist = d; best = t[0]; guide = t[1]; }
-        }
-        return Float.isNaN(best) ? new float[]{pos, Float.NaN} : new float[]{best, guide};
     }
 
     @Override
@@ -252,7 +264,7 @@ public class HudEditorScreen extends Screen {
         if (p == null || v == 0) return super.mouseScrolled(mx, my, h, v);
         freeze();
         float g = HudLayout.globalScale();
-        float own = HudLayout.clampScale(Math.round((p.s() / g + (v > 0 ? 0.05f : -0.05f)) * 20f) / 20f);
+        float own = gg.pk.client.hud.HudSnap.stepScale(p.s() / g, v > 0 ? 1 : -1, HudLayout.MIN_SCALE, HudLayout.MAX_SCALE);
         // grow around the box's centre
         float cx = p.x() + p.sw() / 2f, cy = p.y() + p.sh() / 2f;
         HudLayout.Placed q = p.scaled(own * g);
@@ -301,6 +313,7 @@ public class HudEditorScreen extends Screen {
     @Override
     public void close() {
         PkConfig.save();
+        gg.pk.client.hud.PkHud.markDirty();
         if (client != null) client.setScreen(parent);
     }
 }

@@ -19,7 +19,10 @@
     "FreelookEntityMixin",
     "ChatHudMixin",
     "ChatScreenMixin",
-    "GameMenuInvoker"
+    "GameMenuInvoker",
+    "OverlayLookPkMixin",
+    "WaterFogPkMixin",
+    "ItemPhysicsPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1
