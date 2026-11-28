@@ -114,7 +114,10 @@ public final class PkClient implements ClientModInitializer {
                 if (bridge != null && bridge.isConnected()) {
                     var entry = client.getCurrentServerEntry();
                     String server = client.world == null ? null : client.isInSingleplayer() ? "Singleplayer" : entry != null ? entry.address : null;
-                    bridge.sendGameStatus(server, client.getCurrentFps(), client.world == null ? "menu" : "world");
+                    var self = client.player == null || client.getNetworkHandler() == null ? null
+                            : client.getNetworkHandler().getPlayerListEntry(client.player.getUuid());
+                    String screen = client.world == null ? "menu" : "world";
+                    bridge.sendGameStatus(server, client.getCurrentFps(), screen, self == null || client.isInSingleplayer() ? -1 : self.getLatency());
                 }
             }
         });
@@ -166,6 +169,7 @@ public final class PkClient implements ClientModInitializer {
 
             @Override
             public void onState(PkBridge.State state) {
+                gg.pk.client.pk.PkSocial.onBridgeState(state);
                 if (state != PkBridge.State.CONNECTED) {
                     PkTheme.clearLauncherTokens();
                     coins = null;
@@ -209,12 +213,27 @@ public final class PkClient implements ClientModInitializer {
 
             @Override
             public void onError(BridgeMessages.ErrorMsg e) {
+                gg.pk.client.pk.PkSocial.onError(e);
                 if (e.id() != null && e.id().equals(pendingSkinId)) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
                 else if (e.id() != null && e.id().equals(pendingSwitchId)) { pendingSwitchId = null; accountStatus = e.message(); }
                 else if ("skin.apply".equals(e.forType())) { pendingSkinId = null; skinStatus = e.message(); finishSkin(e.message()); }
                 bridgeRevision++;
             }
+
+            // Bridge protocol 2: PK identity, PK players, settings sync (gg.pk.client.pk).
+            @Override
+            public void onPkProfile(BridgeMessages.PkProfile p) { gg.pk.client.pk.PkSocial.onPkProfile(p); bridgeRevision++; }
+
+            @Override
+            public void onSkinChanged(BridgeMessages.Skin skin) { gg.pk.client.pk.PkSocial.onSkinChanged(skin); }
+
+            @Override
+            public void onPkPlayers(BridgeMessages.PkPlayers players) { gg.pk.client.pk.PkSocial.onPkPlayers(players); }
+
+            @Override
+            public void onClientSettings(com.google.gson.JsonObject settings) { gg.pk.client.pk.PkSocial.onClientSettings(settings); bridgeRevision++; }
         }, version(), mcVersion());
+        gg.pk.client.pk.PkSocial.init(bridge);
         bridge.start();
         gg.pk.client.install.Discover.init(version());
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> bridge.close());

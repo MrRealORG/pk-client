@@ -269,9 +269,9 @@ Examples:
 - `hello.ok.instanceId` lets the client store per-instance settings (e.g. the launcher instance's HUD profile) without guessing the folder.
 
 ### 2.8 Reconnect, lifecycle and threading
-- On socket error/close the client reconnects with backoff **2 s, doubling to 30 s**; reset to 2 s on open. One pending reconnect at a time (`AtomicBoolean`).
+- On socket error/close the client reconnects with backoff **0.5 s, doubling to 10 s** (protocol 2 client, owner spec 2026-11-28); reset on `hello.ok`. One pending reconnect at a time (`AtomicBoolean`). If `hello.ok` doesn't arrive within **5 s** of the socket opening, the socket is dropped and retried. `error {code:"old_client"}` stops retrying. (BRIDGE.md §6 still says 2 s → 30 s for the client; the launcher doesn't care either way.)
 - The ticket survives disconnects; only a **new launch of the same instance** invalidates it. So reconnects work while the launcher runs. If the launcher restarts, its port and tokens change: the old game can't reconnect (403) and keeps retrying quietly; it says "PK Launcher closed — reopen it and restart the game to reconnect" on bridge pages after 3 failed tries.
-- States: `NOT_LAUNCHED_BY_PK → CONNECTING → CONNECTED ⇄ DISCONNECTED`. `hello` info and features are cleared on every non-connected state.
+- States: `NOT_LAUNCHED_BY_PK → CONNECTING → CONNECTED ⇄ DISCONNECTED`; **CONNECTED only after `hello.ok`**. `hello` info and features are cleared on every non-connected state. The menu chip reads `PkBridge.status()` / `Pk.status()`: `CONNECTED` or `OFFLINE`.
 - All socket I/O on the single daemon thread "PK Bridge". Every listener callback is posted to the game thread (`MinecraftClient.getInstance()::execute`). UI reads only game-thread copies (immutable records/lists).
 - On game exit: `sendClose(NORMAL_CLOSURE)` then shut the executor.
 - The launcher pushes over a broadcast channel (64 deep); a slow client that lags just skips old pushes — always treat pushes as "latest state", never as deltas.
@@ -305,6 +305,46 @@ Launcher UI events (Tauri `pk-bridge`, payload `kind`): `status` (`{running, por
 | `src/test/java/gg/pk/client/BridgeProtocolTest.java` | protocol unit tests |
 | `tools/pk_bridge_mock.py` (added with this doc) | mock launcher |
 Gap: `PkClient`'s listener does not override `onParty` yet, so `party.state` is parsed and dropped. Wiring it is Phase A (§7).
+
+### 2.9.1 Protocol 2 in PK Client (implemented 2026-11-28, branch feat/bridge-v2)
+
+| Spec item | Where | Notes |
+|---|---|---|
+| Connect, hello protocol 2, 5 s hello timeout, backoff 0.5→10 s, `Status {CONNECTED, OFFLINE}` | `bridge/PkBridge.java` | `-Dpk.bridge.port/-Dpk.bridge.token`, env fallback; token in `?token=`, `X-PK-Token` and `hello` |
+| First requests after `hello.ok` | `PkBridge.INITIAL_REQUESTS` | `profile.get`, `pk.profile.get`, `theme.get`, `coins.get`, `news.list`, `quickjoin.list`, `client.settings.get`, `skin.get` (+ `account.list`, `party.get` when offered) |
+| Parsing `pk.profile(.changed)`, `pk.players`, `client.settings`; building `pk.players.lookup`, `client.settings.set` | `bridge/BridgeMessages.java` | records `PkProfile`, `PkPartyMember`, `PkPlayer`, `PkPlayers`; unknown fields (sessions, tokens) never kept |
+| PK identity, players, views, party set, built-in settings applier | `pk/PkSocial.java` | game thread only; offline = vanilla |
+| Lookup batching (≤ 1 request / 5 s, ≤ 100 UUIDs, nearby first then tab list) and 10-min cache (hits + misses), `lookup_failed` → 30 s pause | `pk/PkLookup.java` | pure Java, `PkLookupTest` |
+| Nametag line above PK players: role badge (owner `♛ OWNER` gold on #F2333F, admin orange #E8590C, mod #22B8CF, creator #2FA35A, member grey `PK`) + PK name + `Lv N` | `pk/PkSocial.drawNametag`, `pk/PkRoles.java`, `mixin/PlayerEntityRendererPkMixin`, `mixin/PlayerEntityRenderStatePkMixin` | drawn only where the vanilla name is drawn and not through walls; vanilla name line (team colours) untouched; text built once per player |
+| Tab list: `⚡` PK mark + role badge; your own row shows your PK name | `mixin/PlayerListHudPkMixin`, `PkSocial.tabName` | |
+| PK skins on model + tab head | `pk/PkSkins.java`, `pk/SkinCheck.java`, `mixin/PlayerListEntryPkMixin` | https only, public host names only, ≤ 16 KB, PNG + IHDR 64×64/64×32, downloaded and decoded on thread "PK Skins", texture registered on the render thread; 64×32 converted, base layer forced opaque; any failure = vanilla skin. Own skin: `pk.profile.skinPng`/`skinUrl`, and `skin.changed` updates your model at once |
+| Party outline (green #51CF66, your PK party only, toggle `party_outline`) | `mixin/PartyOutlinePkMixin`, `mixin/PartyOutlineColorPkMixin` | uses the game's glow outline, so it shows through walls (teammates only) |
+| Party HUD data (names, same server, distance, health) | `pk/PkPartyHud.java` | 8 preallocated slots, updated every 10 ticks; the PK HUD draws it |
+| Party chat | `Pk.partyChat` → `party.chat` (BRIDGE.md §4) | |
+| Settings sync | `pk/PkSettingsSync.java` | incoming `client.settings` → appliers (no echo); local changes → `client.settings.set`, debounced 250 ms, only when changed, ≤ 64 KiB |
+| `game.status` every 10 s | `PkClient` tick | `server`, `fps`, `screen` (`menu`/`world`), `ping` (tab-list latency, multiplayer only) |
+
+**API for the PK Menu / HUD (`gg.pk.client.pk.Pk`, game thread):** `status()`, `connected()`, `hasPkFeatures()`,
+`profile()` (`BridgeMessages.PkProfile`, `SIGNED_OUT` when not signed in), `self()` / `player(uuid)` (`PkSocial.View`:
+`pkUsername`, `role`, `level`), `revision()`, `partyCount()` / `party(i)` (`PkPartyHud.Member`), `partyChat(text)`,
+`moduleChanged(id, enabled, settingsOrNull)`, `publishSettings(json)`, `settings()`, `onSettings(applier)`.
+Toggles owned by the bridge side (synced as module ids): `pk_nametags`, `pk_tab`, `pk_skins`, `party_outline`
+(`PkSocial.setNametags/setTabMarks/setPkSkins/setPartyOutline`). The built-in applier also flips any `Modules.all()`
+toggle whose id appears in `client.settings.modules`.
+
+Glue for the menu's `gg.pk.client.link.PkLink` seam (add once both are on main):
+`PkLink.setBridgeStatus(Pk::connected)`, `PkLink.setProfileSource(() -> Pk.self() == null ? null : new PkLink.PkProfile(Pk.self().pkUsername, Pk.self().roleId(), Pk.self().level == null ? 0 : Pk.self().level))`,
+`PkLink.setPartySource(...)` from `Pk.party(i)`, and `PkLink.setSettingsSync(json -> ...)` mapping the menu's config to
+`Pk.moduleChanged(...)` / `Pk.publishSettings(...)` (the launcher expects the §5.2 shape, not the raw config file).
+
+**Mock:** `tools/pk_bridge_mock.py` speaks protocol 2: `pk.profile` (owner, level 7, party of 2), `pk.players.lookup`
+(3 demo PK players, `too_many` / `bad_uuid` / `lookup_failed`), `client.settings` pushed on connect and forwarded to the
+other games on `client.settings.set` (never echoed). Console: `pk signin|signout`, `role R`, `level N`,
+`settings MODULE on|off`, `lookupfail on|off`. `MockBridgeIntegrationTest` runs it end to end when python3 has
+`websockets` (`pip install websockets`); otherwise that test is skipped.
+
+**Needs an in-game check (not verifiable headless here):** badge line position/readability, tab marks, PK skins on other
+players and own model in F5, party outline colour, party HUD values on a real server with two PK accounts.
 
 ### 2.10 Backend features through the launcher (friends, presence, party, cosmetics, coins)
 

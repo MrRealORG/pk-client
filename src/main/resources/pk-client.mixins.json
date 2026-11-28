@@ -19,7 +19,13 @@
     "FreelookEntityMixin",
     "ChatHudMixin",
     "ChatScreenMixin",
-    "GameMenuInvoker"
+    "GameMenuInvoker",
+    "PlayerEntityRenderStatePkMixin",
+    "PlayerEntityRendererPkMixin",
+    "PlayerListHudPkMixin",
+    "PlayerListEntryPkMixin",
+    "PartyOutlinePkMixin",
+    "PartyOutlineColorPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1
