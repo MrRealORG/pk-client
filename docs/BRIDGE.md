@@ -8,7 +8,10 @@
 This file is identical in both repos (`PK-Launcher/docs/BRIDGE.md` and `pk-client/docs/BRIDGE.md`).
 Change both together.
 
-**Protocol version: 1** (minimum accepted: 1).
+**Protocol version: 2** (minimum accepted: 1). Protocol 2 adds the PK account identity in game
+(`pk.profile`), PK player lookup by Minecraft UUID (`pk.players`) and client settings sync
+(`client.settings`). Protocol 1 clients keep working: they never send the new types and ignore the new
+pushes.
 
 ## 1. How the game finds the launcher
 
@@ -42,6 +45,9 @@ the `X-PK-Token` header and in its first message.
 | First message must be `hello` with the same token and `client: "pk-client"`, within 5 s | Otherwise `error {code:"bad_token"}` and close |
 | Messages over 1 MiB are refused | Memory safety |
 | **No Microsoft / Minecraft access or refresh tokens ever cross the bridge** | Skin changes happen in the launcher through the official Minecraft Services API |
+| **No PK session token ever crosses the bridge** (protocol 2) | `pk.profile` is rebuilt from known fields only (`sanitize_pk_profile`); `pk.players` keeps public fields only (`sanitize_player`) |
+| `pk.players.lookup`: ≤ 100 UUIDs, answers cached per UUID for 5 min | A busy server's tab list can't hammer the PK backend |
+| `client.settings` objects ≤ 64 KiB | Memory safety |
 
 ## 3. Message format
 
@@ -69,7 +75,14 @@ sides**, so either side can be newer. Errors use:
 | `skin.apply` | `id`, `png` (base64 or `data:image/png;base64,…`, 64×64 or 64×32, ≤ 256 KiB), `slim` | `skin.apply.result`; on success every game also gets `skin.changed` |
 | `account.list` | — | `account.list` |
 | `account.switch` | `id`, `uuid` (a saved launcher account) | `account.switch.result` |
-| `game.status` | `server`, `fps`, `screen` (all optional) | none (shown in the launcher) |
+| `game.status` | `server`, `fps`, `screen`, `ping` (ms to the server; all optional) | none (shown on the launcher's PK Client page and in the party) |
+| `party.get` | — | `party.state` (the launcher also pushes it on every change) |
+| `voice.control` | `action`: `mute`, `unmute`, `toggle_mute`, `deafen`, `undeafen`, `toggle_deafen`, `ptt_down`, `ptt_up`, `mode_ptt`, `mode_open` | none (voice runs in the launcher window); bad action → `error {code:"bad_action"}` |
+| `party.chat` | `body` (1–500 chars, trimmed) | none (the launcher sends it to the party; it comes back in `party.state.chat`); bad body → `error {code:"bad_chat"}` |
+| `pk.profile.get` | — | `pk.profile` (protocol 2) |
+| `pk.players.lookup` | `id`, `uuids: [..]` (1–100 Minecraft UUIDs, dashed or not; deduped, invalid ones dropped) | `pk.players`, or `error {code:"too_many" \| "bad_uuid" \| "lookup_failed"}` (protocol 2) |
+| `client.settings.get` | — | `client.settings` (when the launcher has published them) (protocol 2) |
+| `client.settings.set` | `settings` (object, ≤ 64 KiB, same shape as below) | none; the launcher window saves them and every other running game gets `client.settings`; not an object → `error {code:"bad_settings"}` (protocol 2) |
 | `ping` | `id` | `pong` |
 
 ## 5. Launcher → client
@@ -86,16 +99,85 @@ sides**, so either side can be newer. Errors use:
 | `skin.apply.result` | `id`, `ok`, `message`, `code` (on failure) |
 | `account.list` | `accounts: [{uuid, name, type, active}]` (≤ 20) |
 | `account.switch.result` | `id`, `ok`, `relaunchRequired`, `name`, `message`, `code` (on failure) |
+| `party.state` | `inParty`, `size`, `max`, `members: [{name, host, me, speaking, mic: "on"\|"muted"\|"off", deafened, screen}]`, `you: {inVoice, muted, deafened, mode}`, `chat: [{name, body, ts}]` (last 5), `overlay: {..}` |
+| `pk.profile` / `pk.profile.changed` | see §5.1 (protocol 2) |
+| `pk.players` | `id`, `players: [{uuid, pkUsername, role, level, skinUrl, slim}]`, only the asked UUIDs that are PK players (protocol 2) |
+| `client.settings` | `settings` (see §5.2); sent on `client.settings.get`, on every change in the launcher, and to the other games when one game changes them (protocol 2) |
 | `pong` | `id` |
 | `error` | `id`, `for`, `code`, `message` |
 
-`features` in `hello.ok` (protocol 1): `profile`, `skin.get`, `skin.apply`, `account.list`,
-`account.switch`, `theme`, `news`, `quickjoin`, `coins`, `game.status`. PK Client hides menu items
-whose feature is missing (older launcher).
+### 5.1 `pk.profile` (protocol 2)
 
-Error codes: `bad_token`, `old_client`, `too_big`, `bad_base64`, `not_png`, `missing_png`,
-`bad_size`, `bad_uuid`, `no_account`, `not_microsoft`, `unknown_account`, `skin_failed`,
-`switch_failed`.
+Who the player is on PK. The launcher window publishes it (PK account, PK skin, Minecraft account or
+party changed) and the bridge pushes `pk.profile.changed` to every game. Signed out:
+`{ "type": "pk.profile", "signedIn": false }`.
+
+```json
+{
+  "type": "pk.profile", "signedIn": true,
+  "pkUsername": "MRReal_01121", "role": "owner", "level": 7, "seasonLevel": 3,
+  "badges": ["founder"], "skinUrl": "https://pk-api.pklauncher.workers.dev/v1/u/MRReal_01121/skin",
+  "skinPng": "<base64 PNG, 64x64 or 64x32, or null>", "slim": false,
+  "mcUuid": "069a79f444e94726a5befca90e38aaf5",
+  "party": [{ "pkUsername": "XoRX05", "mcUuid": "069a…", "mcName": "XoRX", "role": "member", "leader": true }]
+}
+```
+
+Limits: `pkUsername` ≤ 32 chars, `role` ≤ 16, `level`/`seasonLevel` whole numbers ≤ 1,000,000 (or
+null), ≤ 16 badges of ≤ 32 chars (the launcher strips a `badge:` prefix), `skinUrl` ≤ 512, `skinPng`
+must pass the same PNG checks as `skin.apply` (else null), ≤ 8 party members, UUIDs undashed lowercase.
+Any other field the window sends (`apiBase`, a session, a token) is dropped by the launcher.
+
+### 5.2 `client.settings` (protocol 2)
+
+The PK Client page in the launcher (modules, presets, keybinds, HUD editor) and the in-game PK Menu
+share one settings object. Either side may change it; the other side applies it without echoing it back.
+
+```json
+{
+  "version": 1,
+  "preset": "pvp",
+  "modules": { "fps_counter": { "enabled": true, "settings": { "showLow": true } } },
+  "keybinds": { "pk_menu": "RIGHT_SHIFT", "smooth_zoom": "C", "toggle_sprint": "LEFT_CONTROL",
+                "fullbright": "", "nick_hider": "", "quick_play": "P", "hud_editor": "H" },
+  "hud": { "fps_counter": { "x": 0.02, "y": 0.03, "scale": 1.0, "enabled": true } }
+}
+```
+
+- `preset`: `pvp` \| `max_fps` \| `cinematic` \| `streamer` \| null.
+- `modules`: module id → `{enabled, settings}`. Unknown module ids are ignored by the launcher.
+- `keybinds`: action → GLFW-style key name (`A`–`Z`, `0`–`9`, `F1`–`F25`, `LEFT_SHIFT`, `RIGHT_SHIFT`,
+  `LEFT_CONTROL`, `RIGHT_CONTROL`, `LEFT_ALT`, `RIGHT_ALT`, `SPACE`, `TAB`, `ENTER`, `CAPS_LOCK`, `UP`,
+  `DOWN`, `LEFT`, `RIGHT`), `""` = no key. One key belongs to one action. Unknown actions are ignored.
+- `hud`: widget id → `{x, y}` (fractions of the screen, 0..1), `scale`, `enabled`.
+- The launcher sends the object on `client.settings.get`, after every change (debounced 250 ms, only
+  when it changed) and right after a game connects.
+
+`features` in `hello.ok`: `profile`, `skin.get`, `skin.apply`, `account.list`, `account.switch`,
+`theme`, `news`, `quickjoin`, `coins`, `game.status`, `party`, `voice.control`, `party.chat`, and in
+protocol 2 `pk.profile`, `pk.players`, `client.settings`. PK Client hides menu items whose feature is
+missing (older launcher).
+
+Error codes (`code` → the `message` the launcher sends, shown in game as-is):
+
+| code | when | message |
+|---|---|---|
+| `bad_token` | wrong/missing token or no `hello` in 5 s | PK Launcher didn't recognise this game. |
+| `old_client` | `hello.protocol` below `MIN_PROTOCOL_VERSION` | Update PK Client to connect to this PK Launcher. |
+| `too_big` | skin PNG over 256 KiB | That skin file is too big. |
+| `bad_base64`, `not_png`, `missing_png` | `skin.apply` without a valid PNG | That file isn't a PNG skin. |
+| `bad_size` | skin not 64×64 / 64×32 | Skins must be 64×64 or 64×32 pixels. |
+| `bad_uuid` | `account.switch` / `pk.players.lookup` without a valid UUID | That account wasn't found. |
+| `no_account` | `profile.get` with no Microsoft account | Sign in to PK Launcher with a Microsoft account first. |
+| `not_microsoft` | skin change on a non-Microsoft account | Skins can only be changed on a Microsoft account. |
+| `unknown_account` | `account.switch` to an account the launcher hasn't saved | That account isn't saved in PK Launcher. |
+| `skin_failed` | Minecraft Services refused / unreachable | Couldn't change the skin right now. Try again in a minute. |
+| `switch_failed` | account switch failed | Couldn't switch account. Try again from PK Launcher. |
+| `bad_action` | unknown `voice.control` action | That voice control isn't supported. |
+| `bad_chat` | `party.chat` body empty or over 500 chars | Party messages must be 1–500 characters. |
+| `bad_settings` (2) | `client.settings.set` without an object ≤ 64 KiB | Those PK Client settings couldn't be saved. |
+| `too_many` (2) | `pk.players.lookup` with over 100 UUIDs | Ask about at most 100 players at a time. |
+| `lookup_failed` (2) | PK backend unreachable / error for `pk.players.lookup` | Couldn't reach PK servers to look up players. Try again soon. |
 
 ## 6. Flows
 
@@ -116,6 +198,36 @@ Error codes: `bad_token`, `old_client`, `too_big`, `bad_base64`, `not_png`, `mis
 3. The running game keeps its current session (no token is handed over). The launcher window asks
    "Restart the game now to play as X?" and relaunches with the new account if the player agrees.
 4. Only accounts already saved in PK Launcher can be picked; PK Launcher's account rules apply.
+
+**PK identity in game (protocol 2)**
+1. The launcher window holds the PK session. When the PK account, the PK skin, the Minecraft account
+   or the party changes it publishes `pk.profile` (`pk_bridge_publish {kind:"pk.profile"}`); the
+   launcher cleans it and pushes `pk.profile.changed` to every game. A game that connects later asks
+   with `pk.profile.get`.
+2. Once per PK account + Microsoft account pair the window calls the Tauri command
+   `pk_link_minecraft {apiBase, session}`: Rust sends the Minecraft token straight to the allow-listed
+   PK backend (`POST /v1/me/minecraft`), which proves Java ownership and stores only UUID, name and skin
+   URL. The token never reaches the window or the game. 200 = linked, 409 = linked to another PK account
+   (not retried), 401/403 = retried next start.
+3. PK Client shows your PK name, role badge and PK skin.
+
+**Other PK players in game (protocol 2)**
+1. PK Client collects Minecraft UUIDs (tab list, nearby players) and sends `pk.players.lookup {id, uuids}`
+   (≤ 100 per request).
+2. The launcher answers from its 5-minute per-UUID cache and asks the PK backend for the rest
+   (`POST <apiBase>/v1/players/lookup {uuids}` → `{players: [{uuid, pkUsername, role, level, skinUrl, slim}]}`),
+   keeping public fields only. Non-PK players are left out of `pk.players` (and cached as misses).
+3. Backend down → `error {code:"lookup_failed"}`; PK Client keeps vanilla names and tries again later.
+
+**Settings sync (protocol 2)**
+1. On connect PK Client asks `client.settings.get`; the launcher also sends `client.settings` right
+   after a game connects and after every change on its PK Client page (modules, presets, keybinds, HUD).
+2. A change in the in-game PK Menu goes out as `client.settings.set`; the launcher window applies it
+   (no echo), saves it, and the bridge forwards `client.settings` to the other running games.
+
+**Launcher-window helpers (Tauri commands, not bridge messages)**
+`pk_account_skin` returns the selected Microsoft account's skin PNG (`{png, slim, name, uuid}`),
+fetched by Rust so the window never needs a CORS-enabled skin host. `pk_link_minecraft` is above.
 
 **Status**
 The launcher shows **"PK Client connected"** on the instance page while a game is connected
@@ -154,6 +266,7 @@ otherwise. No green dots.
 | Side | Files |
 |---|---|
 | Launcher (Rust) | `packages/app-lib/src/api/pk_bridge/{mod,protocol,server,jar}.rs`, launch hook in `packages/app-lib/src/api/instance/run.rs`, Tauri plugin `apps/app/src/api/pk_bridge.rs` |
-| Launcher (UI) | `apps/pk-launcher-ui/src/features/pk-client.js`, `src/pk-client.css`, strip `#instPkClient` in `index.html` |
+| Launcher (UI) | `apps/pk-launcher-ui/src/features/pk-client.js` (bridge events), `pk-profile-bridge.js` (`pk.profile` publisher + Minecraft link), `client-modules.js` (modules, keybinds, `client.settings` sync), `pkc-page.js` + `pkc-icons.js` + `src/pk-client-v5.css` (PK Client page), `src/pk-client.css`, strip `#instPkClient` in `index.html` |
 | PK Client | `src/main/java/gg/pk/client/bridge/{PkBridge,BridgeMessages}.java`, Skins / Accounts pages in `screen/PkMenuScreen.java` |
-| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs`, `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
+| PK backend | `POST /v1/players/lookup` (public PK player data by Minecraft UUID), `POST /v1/me/minecraft` (link, session auth) in pk-backend |
+| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs` (incl. `protocol_two_messages_parse`, `pk_profile_is_sanitized`, `players_answer_keeps_only_public_fields`), `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`, `tests/v5-pk-client-page.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
