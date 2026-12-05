@@ -15,9 +15,32 @@ public final class Pixel {
     private Pixel() {}
 
     // PK Pixel palette
-    public static final int RED = 0xFFF2333F, RED_DARK = 0xFFAE252D, BG = 0xFF121316, PANEL = 0xFF1C1D22,
-            PANEL_HI = 0xFF25272D, WHITE = 0xFFFFFFFF, MUTED = 0xFF8E8F9D, GOLD = 0xFFF5C02E, GREEN = 0xFF2FA35A,
-            WELL = 0xFF0E0F12, SHADOW = 0x8C000000;
+    public static final int RED = 0xFFF2333F, RED_DARK = 0xFFAE252D, WHITE = 0xFFFFFFFF, GOLD = 0xFFF5C02E,
+            GREEN = 0xFF2FA35A, SHADOW = 0x8C000000;
+    /** Surface colours: dark by default, swapped by {@link #applyMode} for Light mode. Read them, don't cache them. */
+    public static int BG = 0xFF121316, PANEL = 0xFF1C1D22, PANEL_HI = 0xFF25272D, MUTED = 0xFF8E8F9D, WELL = 0xFF0E0F12,
+            /** Main text on panels (white in dark mode). */ INK = 0xFFFFFFFF,
+            /** Secondary text. */ SOFT = 0xFFC9CAD3,
+            /** Hovered row. */ HOT = 0xFF22242A,
+            /** Hovered control. */ HOT2 = 0xFF30323A,
+            /** Divider lines. */ RULE = 0xFF3A3C44,
+            /** Idle icon tint. */ ICON_DIM = 0xFF8A8A92;
+    private static boolean light;
+
+    public static boolean isLight() { return light; }
+
+    /** Switch the PK Pixel palette between dark (default) and light. Cheap: called whenever the setting may change. */
+    public static void applyMode(boolean lightMode) {
+        if (lightMode == light) return;
+        light = lightMode;
+        if (lightMode) {
+            BG = 0xFFE9E6E0; PANEL = 0xFFF6F4F0; PANEL_HI = 0xFFE2DFD8; MUTED = 0xFF6E6F7A; WELL = 0xFFD6D3CB;
+            INK = 0xFF17181C; SOFT = 0xFF3C3D46; HOT = 0xFFE6E2DA; HOT2 = 0xFFD8D4CB; RULE = 0xFFC8C4BB; ICON_DIM = 0xFF6E6F7A;
+        } else {
+            BG = 0xFF121316; PANEL = 0xFF1C1D22; PANEL_HI = 0xFF25272D; MUTED = 0xFF8E8F9D; WELL = 0xFF0E0F12;
+            INK = 0xFFFFFFFF; SOFT = 0xFFC9CAD3; HOT = 0xFF22242A; HOT2 = 0xFF30323A; RULE = 0xFF3A3C44; ICON_DIM = 0xFF8A8A92;
+        }
+    }
 
     public static final Identifier ICONS32 = Identifier.of("pk-client", "textures/gui/pk_icons32.png");
     public static final Identifier ICONS16 = Identifier.of("pk-client", "textures/gui/pk_icons16.png");
@@ -82,13 +105,13 @@ public final class Pixel {
     public static void button(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label,
                               boolean primary, boolean hover, boolean pressed, boolean active) {
         int fill = !active ? 0xFF2A2B31 : primary ? (hover ? Colors.mix(accent(), 0xFFFFFFFF, 0.1f) : accent())
-                : (hover ? 0xFF30323A : PANEL_HI);
+                : (hover ? HOT2 : PANEL_HI);
         int lip = primary && active ? accentDark() : 0xFF0B0C0E;
         int dy = pressed ? 1 : 0;
         if (!pressed) rect(ctx, x + 1, y + h - 2, w - 2, 2, lip);
         shadow(ctx, x, y + dy, w, h - 2, 2);
         bevel(ctx, x, y + dy, w, h - 2, fill, true);
-        int tc = active ? (primary ? Colors.readableTextOn(fill) : WHITE) : MUTED;
+        int tc = active ? (primary ? Colors.readableTextOn(fill) : INK) : MUTED;
         int lw = PkFont.blockWidth(tr, label);
         PkFont.drawBlock(ctx, tr, label, x + (w - lw) / 2, y + dy + (h - 2 - 7) / 2, tc);
     }

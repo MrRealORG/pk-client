@@ -108,3 +108,30 @@ Next: pause menu redesign, settings search page, boss bar + nametag tweaks, FPS 
 ## Session 2026-11-24 18:00
 - PK pause menu (screen/PkPauseScreen): dimmed game, Back to game, Options, Advancements, Statistics, Open to LAN, PK Menu, Save and quit/Disconnect, plus a tools column (Waypoints, Screenshots, Chat tweaks, HUD editor). Swapped in through MinecraftClientMixin; "Classic pause menu" toggle in settings. Save/quit uses vanilla's own disconnect through GameMenuInvoker. Checked in a running 1.21.4 client at 1280x720 (auto GUI scale); layout shrinks to fit. Unit test for layout width.
 Next: settings search page, boss bar + nametag tweaks, FPS target mode, benchmark.
+
+## 2026-12-05 — client polish round (branch `feat/client-polish`, on top of `feat/menu-v2`)
+Every item is a switch in the PK Menu (PK Pixel tiles), saved in config/pk-client.json. Looks and readouts only:
+no X-ray, no auto-totem, nothing that clicks, moves items or plays for you.
+- Motion Blur (Visual, off by default): frame accumulation (one extra colour buffer, one quad + one blit a frame),
+  world only, strength 10-90 %, frame-rate independent, off with Reduce motion, turns itself off on a GL error.
+- Particle Limit (Visual): particles further than 4-64 blocks from the camera are not spawned.
+- Zoom: level x2-x10, smooth on/off, calmer mouse while zoomed, optional cinematic camera while zoomed.
+- Totem Pop Counter (Combat): counts pops the server already shows (status 35), per player, on the nametag (" -3"),
+  in chat and in a HUD list; resets when that player dies or you change world.
+- Totem Count (Combat): HUD box with totem icon and count (red at the warning limit).
+- Low Totem Warning (Combat): banner + sound when your totems drop to 0-5; offhand-empty reminder after your own pop.
+- Smooth Inventory (Visual): container screens pop in and shrink away (150/110 ms, off with Reduce motion), optional
+  colour tint over the panel (accent or own colour, 5-60 %).
+- PK Colours (Visual): pixel-block colour picker (saturation/brightness grid, hue strip, hex box), 8 presets,
+  accent for PK menus/HUD, inventory tint colour, Dark / Light mode for the PK Menu and (optionally) the HUD.
+- PK Skins (Social): on/off + Refresh skins.
+Fixes:
+- Skins: failed PK skin downloads no longer stick forever (retry after 60 s); full skin cache evicts players who
+  left instead of silently refusing new ones; lobby hero/face showed default Steve/Alex because the session profile
+  has no textures (now: in-world entry, else signed profile fetched once); lobby hero shows the PK skin (with its
+  slim/wide arms) when the launcher sent no own PNG; legacy 64x32 skins in the skin library showed wrong faces.
+- Zoom easing used a millisecond clock reset per call; scroll zoom reset to a hard-coded 4x.
+- Settings panel sliders can be dragged; slider changes are saved once the drag settles (was a disk write and a
+  launcher sync per step). Pending saves are flushed when the game closes.
+- Duplicate doc comment in PkConfig.
+Tests: 86 pass (new: PolishRoundTest, InventoryLookTest). Not yet tried in a running game.

@@ -43,6 +43,8 @@ public class PkMenuOverlay extends Screen {
     private float scroll, maxScroll;
     private long openedAt, closingAt;
     private Module settingsFor;
+    /** Slider being dragged in the settings panel (null = none). */
+    private Slider dragging;
     private long blink;
 
     // layout (recomputed in init / on resize)
@@ -59,6 +61,7 @@ public class PkMenuOverlay extends Screen {
 
     @Override
     protected void init() {
+        Pixel.applyMode(PkConfig.get().lightMode);
         if (openedAt == 0) openedAt = Util.getMeasuringTimeMs();
         compact = width < 420;
         int m = compact ? 6 : 12;
@@ -105,7 +108,7 @@ public class PkMenuOverlay extends Screen {
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         // solid dim, no blur (docs/CLIENT.md 3.1)
         float a = anim();
-        int base = client != null && client.world != null ? 0xE0121316 : 0xFF121316;
+        int base = client != null && client.world != null ? ((Pixel.BG & 0xFFFFFF) | 0xE0000000) : Pixel.BG;
         ctx.fill(0, 0, width, height, Colors.withAlpha(base, ((base >>> 24) / 255f) * a));
     }
 
@@ -137,7 +140,7 @@ public class PkMenuOverlay extends Screen {
         int lx = railX;
         Pixel.bevel(ctx, lx, y + 3, 24, 24, Pixel.accent(), true);
         PkFont.drawBlock(ctx, tr, "PK", lx + 12 - PkFont.blockWidth(tr, "PK") / 2, y + 11, Pixel.WHITE);
-        if (!compact) Pixel.heading(ctx, tr, "MENU", lx + 30, y + 8, 2, Pixel.WHITE);
+        if (!compact) Pixel.heading(ctx, tr, "MENU", lx + 30, y + 8, 2, Pixel.INK);
         // right: close, edit HUD, status chip
         int cx = width - railX - 22;
         boolean hotX = in(mx, my, cx, y + 4, 22, 22);
@@ -152,7 +155,7 @@ public class PkMenuOverlay extends Screen {
         if (sx > searchX() + searchW(tr) + 6) {
             Pixel.bevel(ctx, sx, y + 9, sw, 13, PkLink.connected() ? 0xFF1E5A36 : Pixel.PANEL_HI, true);
             Pixel.rect(ctx, sx + 4, y + 14, 4, 4, PkLink.connected() ? Pixel.GREEN : Pixel.MUTED);
-            PkFont.drawBlock(ctx, tr, st, sx + 11, y + 12, PkLink.connected() ? Pixel.WHITE : 0xFFC9CAD3);
+            PkFont.drawBlock(ctx, tr, st, sx + 11, y + 12, PkLink.connected() ? Pixel.INK : Pixel.SOFT);
         }
         // search box
         int bx = searchX(), bw = searchW(tr);
@@ -162,7 +165,7 @@ public class PkMenuOverlay extends Screen {
         if (q.isEmpty()) PkFont.draw(ctx, tr, "Search modules\u2026", bx + 24, y + 11, Pixel.MUTED);
         else {
             String fit = PkDraw.ellipsize(tr, q, bw - 30);
-            PkFont.draw(ctx, tr, fit, bx + 24, y + 11, Pixel.WHITE);
+            PkFont.draw(ctx, tr, fit, bx + 24, y + 11, Pixel.INK);
             if ((Util.getMeasuringTimeMs() / 500) % 2 == 0) Pixel.rect(ctx, bx + 25 + PkFont.width(tr, fit), y + 10, 1, 10, Pixel.accent());
         }
     }
@@ -185,12 +188,12 @@ public class PkMenuOverlay extends Screen {
             if (sel) {
                 Pixel.rect(ctx, railX + 2, ry, railW - 4, rowH - 2, Pixel.PANEL_HI);
                 Pixel.rect(ctx, railX + 2, ry, 2, rowH - 2, Pixel.accent());
-            } else if (hot) Pixel.rect(ctx, railX + 2, ry, railW - 4, rowH - 2, 0xFF22242A);
+            } else if (hot) Pixel.rect(ctx, railX + 2, ry, railW - 4, rowH - 2, Pixel.HOT);
             int icon = PkIcons.byName(c.icon);
-            int tint = sel || hot ? 0xFFFFFFFF : 0xFFB5B6C0;
+            int tint = sel || hot ? 0xFFFFFFFF : Pixel.SOFT;
             Pixel.icon16(ctx, icon, railX + (compact ? 5 : 7), ry + (rowH - 2 - 16) / 2, 16, tint);
             if (!compact) {
-                PkFont.drawBlock(ctx, tr, c.title, railX + 27, ry + (rowH - 2 - 7) / 2, sel ? Pixel.WHITE : 0xFFC9CAD3);
+                PkFont.drawBlock(ctx, tr, c.title, railX + 27, ry + (rowH - 2 - 7) / 2, sel ? Pixel.INK : Pixel.SOFT);
                 String n = Integer.toString(reg.count(c));
                 PkFont.draw(ctx, tr, n, railX + railW - 8 - PkFont.width(tr, n), ry + (rowH - 2 - 8) / 2, Pixel.MUTED);
             }
@@ -219,16 +222,16 @@ public class PkMenuOverlay extends Screen {
                 Pixel.panel(ctx, x, y + (hot ? -1 : 0), fw, favH - 4, on ? Pixel.PANEL_HI : Pixel.PANEL);
                 if (on) Pixel.rect(ctx, x + 2, y + (hot ? -1 : 0), fw - 4, 2, Pixel.accent());
                 int ix = PkIcons.byName(mod.icon());
-                if (compact) Pixel.icon16(ctx, ix, x + (fw - 16) / 2, y + 8, 16, on ? 0xFFFFFFFF : 0xFF8A8A92);
+                if (compact) Pixel.icon16(ctx, ix, x + (fw - 16) / 2, y + 8, 16, on ? Pixel.INK : Pixel.ICON_DIM);
                 else Pixel.icon32(ctx, ix, x + (fw - 32) / 2, y + 5 + (hot ? -1 : 0), !on);
                 String name = PkDraw.ellipsize(tr, mod.name(), fw - 6);
-                PkFont.draw(ctx, tr, name, x + (fw - PkFont.width(tr, name)) / 2, y + favH - 16, on ? Pixel.WHITE : Pixel.MUTED);
+                PkFont.draw(ctx, tr, name, x + (fw - PkFont.width(tr, name)) / 2, y + favH - 16, on ? Pixel.INK : Pixel.MUTED);
             }
         }
         // section title
         String title = query.isEmpty() ? category.title.toUpperCase(java.util.Locale.ROOT)
                 : "RESULTS FOR \u201C" + query + "\u201D";
-        PkFont.drawBlock(ctx, tr, PkDraw.ellipsize(tr, title, contentW), contentX, gridY - 12 - sc, Pixel.WHITE);
+        PkFont.drawBlock(ctx, tr, PkDraw.ellipsize(tr, title, contentW), contentX, gridY - 12 - sc, Pixel.INK);
         if (shown.isEmpty()) {
             PkFont.draw(ctx, tr, "Nothing matches. Try another word.", contentX, gridY + 4 - sc, Pixel.MUTED);
         }
@@ -264,10 +267,10 @@ public class PkMenuOverlay extends Screen {
         }
         int icon = PkIcons.byName(mod.icon());
         int iconY = ty + (compact ? 5 : 7);
-        if (compact) Pixel.icon16(ctx, icon, x + (tileW - 16) / 2, iconY + 4, 16, on ? 0xFFFFFFFF : 0xFF8A8A92);
+        if (compact) Pixel.icon16(ctx, icon, x + (tileW - 16) / 2, iconY + 4, 16, on ? Pixel.INK : Pixel.ICON_DIM);
         else Pixel.icon32(ctx, icon, x + (tileW - 32) / 2, iconY, !on);
         String name = PkDraw.ellipsize(tr, mod.name(), tileW - 8);
-        PkFont.draw(ctx, tr, name, x + (tileW - PkFont.width(tr, name)) / 2, ty + tileH - 26, on ? Pixel.WHITE : 0xFFC9CAD3);
+        PkFont.draw(ctx, tr, name, x + (tileW - PkFont.width(tr, name)) / 2, ty + tileH - 26, on ? Pixel.INK : Pixel.SOFT);
         // bottom row: switch + gear
         int rowY = ty + tileH - 14;
         Pixel.toggle(ctx, x + 5, rowY, on, on ? 1f : 0f);
@@ -289,7 +292,7 @@ public class PkMenuOverlay extends Screen {
         String left = reg.countOn() + " of " + reg.size() + " on  \u00b7  Right Shift to close  \u00b7  middle-click a tile to favourite";
         PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, left, width - 2 * railX - 100), contentX, y, Pixel.MUTED);
         String v = "PK Client " + PkClient.version();
-        PkFont.draw(ctx, tr, v, width - railX - PkFont.width(tr, v), y, 0xFF5E5F6B);
+        PkFont.draw(ctx, tr, v, width - railX - PkFont.width(tr, v), y, Pixel.MUTED);
     }
 
     private void renderTooltip(DrawContext ctx, TextRenderer tr, int mx, int my) {
@@ -302,8 +305,8 @@ public class PkMenuOverlay extends Screen {
         int x = Math.min(mx + 10, width - w - 6), y = Math.min(my + 12, height - h - 6);
         ctx.getMatrices().push();
         ctx.getMatrices().translate(0, 0, 300);
-        Pixel.panel(ctx, x, y, w, h, 0xFF0E0F12);
-        PkFont.draw(ctx, tr, l1, x + 6, y + 4, Pixel.WHITE);
+        Pixel.panel(ctx, x, y, w, h, Pixel.WELL);
+        PkFont.draw(ctx, tr, l1, x + 6, y + 4, Pixel.INK);
         if (l2 != null) PkFont.draw(ctx, tr, l2, x + 6, y + 15, Pixel.GOLD);
         ctx.getMatrices().pop();
     }
@@ -332,18 +335,18 @@ public class PkMenuOverlay extends Screen {
         Pixel.panel(ctx, spX, spY, spW, spH, Pixel.PANEL);
         Pixel.rect(ctx, spX + 2, spY, spW - 4, 2, Pixel.accent());
         Pixel.icon16(ctx, PkIcons.byName(mod.icon()), spX + 8, spY + 8, 16, 0xFFFFFFFF);
-        PkFont.drawBlock(ctx, tr, PkDraw.ellipsize(tr, mod.name().toUpperCase(java.util.Locale.ROOT), spW - 90), spX + 30, spY + 13, Pixel.WHITE);
+        PkFont.drawBlock(ctx, tr, PkDraw.ellipsize(tr, mod.name().toUpperCase(java.util.Locale.ROOT), spW - 90), spX + 30, spY + 13, Pixel.INK);
         Pixel.toggle(ctx, spX + spW - 52, spY + 11, mod.on(), mod.on() ? 1 : 0);
         boolean hotX = in(mx, my, spX + spW - 24, spY + 7, 16, 16);
         Pixel.bevel(ctx, spX + spW - 24, spY + 7, 16, 16, hotX ? Pixel.accent() : Pixel.PANEL_HI, true);
         PkFont.drawBlock(ctx, tr, "X", spX + spW - 16 - PkFont.blockWidth(tr, "X") / 2, spY + 11, Pixel.WHITE);
-        Pixel.rule(ctx, spX + 8, spY + 30, spW - 16, 0xFF3A3C44);
+        Pixel.rule(ctx, spX + 8, spY + 30, spW - 16, Pixel.RULE);
         int y = spY + 36;
         if (mod.settings().isEmpty() && mod.editor() == null) PkFont.draw(ctx, tr, "No settings: just turn it on or off.", spX + 10, y + 4, Pixel.MUTED);
         for (Setting s : mod.settings()) {
             boolean hot = in(mx, my, spX + 4, y, spW - 8, ROW - 2);
-            if (hot) Pixel.rect(ctx, spX + 4, y, spW - 8, ROW - 2, 0xFF22242A);
-            PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, s.label(), spW / 2 - 4), spX + 10, y + 5, Pixel.WHITE);
+            if (hot) Pixel.rect(ctx, spX + 4, y, spW - 8, ROW - 2, Pixel.HOT);
+            PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, s.label(), spW / 2 - 4), spX + 10, y + 5, Pixel.INK);
             int rx = spX + spW - 10;
             if (s instanceof Toggle t) {
                 boolean on = t.get().getAsBoolean();
@@ -356,13 +359,13 @@ public class PkMenuOverlay extends Screen {
                 int fill = (int) ((barW - 4) * ((v - sl.min()) / (float) Math.max(1, sl.max() - sl.min())));
                 Pixel.rect(ctx, bx + 2, y + 8, fill, 3, Pixel.accent());
                 Pixel.rect(ctx, bx + 1 + fill, y + 4, 3, 11, Pixel.WHITE);
-                PkFont.draw(ctx, tr, val, rx - PkFont.width(tr, val), y + 5, 0xFFC9CAD3);
+                PkFont.draw(ctx, tr, val, rx - PkFont.width(tr, val), y + 5, Pixel.SOFT);
             } else if (s instanceof Choice ch) {
                 String val = ch.currentLabel();
                 int vw = PkFont.width(tr, val) + 22;
                 int cx = rx - vw;
-                Pixel.bevel(ctx, cx, y + 2, vw, 15, hot ? 0xFF30323A : Pixel.PANEL_HI, true);
-                PkFont.draw(ctx, tr, val, cx + 6, y + 5, Pixel.WHITE);
+                Pixel.bevel(ctx, cx, y + 2, vw, 15, hot ? Pixel.HOT2 : Pixel.PANEL_HI, true);
+                PkFont.draw(ctx, tr, val, cx + 6, y + 5, Pixel.INK);
                 PkFont.drawBlock(ctx, tr, "\u25b6", cx + vw - 12, y + 6, Pixel.accent());
                 if (ch.ids().get(0).startsWith("#")) {
                     Integer col = Colors.parseHex(ch.get().get());
@@ -380,6 +383,9 @@ public class PkMenuOverlay extends Screen {
     }
 
     private static String editorLabel(Module m) {
+        if (m.id().equals("pkskins")) return "REFRESH SKINS";
+        if (m.id().equals("colours") || m.id().equals("inventory")) return "COLOUR PICKER";
+        if (m.id().equals("totempops") || m.id().equals("totems")) return "MOVE ON SCREEN";
         return switch (m.category()) {
             case HUD -> "MOVE ON SCREEN";
             default -> m.id().equals("party") || m.id().equals("day") || m.id().equals("biome") || m.id().equals("reach") || m.id().equals("combo")
@@ -401,10 +407,9 @@ public class PkMenuOverlay extends Screen {
                     else ch.set().accept(ch.next());
                 } else if (s instanceof Slider sl) {
                     int rx = spX + spW - 10, barW = 70, bx = rx - barW - 30;
-                    if (mx >= bx && mx <= bx + barW) {
-                        float f = (float) ((mx - bx - 2) / (barW - 4));
-                        int v = sl.min() + Math.round(f * (sl.max() - sl.min()) / sl.step()) * sl.step();
-                        sl.set().accept(sl.clamp(v));
+                    if (mx >= bx - 4 && mx <= bx + barW + 4) {
+                        dragTo(sl, mx);
+                        dragging = sl;
                     } else sl.set().accept(sl.clamp(sl.get().getAsInt() + (button == 1 ? -sl.step() : sl.step())));
                 }
                 click();
@@ -423,6 +428,30 @@ public class PkMenuOverlay extends Screen {
     }
 
     // ------------------------------------------------------------------ input
+
+    private void dragTo(Slider sl, double mx) {
+        int rx = spX + spW - 10, barW = 70, bx = rx - barW - 30;
+        float f = (float) Math.max(0, Math.min(1, (mx - bx - 2) / (barW - 4)));
+        int v = sl.min() + Math.round(f * (sl.max() - sl.min()) / sl.step()) * sl.step();
+        v = sl.clamp(v);
+        if (v != sl.get().getAsInt()) sl.set().accept(v);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (dragging != null && settingsFor != null && button == 0) {
+            layoutSettings();
+            dragTo(dragging, mx);
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (dragging != null) { dragging = null; PkConfig.saveSoon(); return true; }
+        return super.mouseReleased(mx, my, button);
+    }
 
     private Module tileAt(double mx, double my) {
         if (my < contentY || my >= contentY + contentH) return null;

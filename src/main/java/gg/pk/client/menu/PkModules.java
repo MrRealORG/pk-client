@@ -40,6 +40,12 @@ public final class PkModules {
         PkHud.markDirty();
     }
 
+    /** Slider moves: re-place the HUD now, write the file once the drag settles. */
+    static void changedSoon() {
+        PkConfig.saveSoon();
+        PkHud.markDirty();
+    }
+
     private static PkConfig c() { return PkConfig.get(); }
 
     private static Toggle tog(String label, BooleanSupplier g, Consumer<Boolean> s) {
@@ -47,7 +53,7 @@ public final class PkModules {
     }
 
     private static Slider sl(String label, int min, int max, int step, String unit, java.util.function.IntSupplier g, java.util.function.IntConsumer s) {
-        return new Slider(label, min, max, step, unit, g, v -> { s.accept(v); changed(); });
+        return new Slider(label, min, max, step, unit, g, v -> { s.accept(v); changedSoon(); });
     }
 
     private static final List<String> COLOUR_IDS = List.of("#F2333F", "#FFFFFF", "#F5C02E", "#2FA35A", "#35C3F3", "#FF8A2A", "#FF5FA2", "#121316");
@@ -135,8 +141,55 @@ public final class PkModules {
                 () -> c().hudReach, v -> c().hudReach = v, hudBox(), HUD_EDITOR, null));
         r.add(m("combo", "Combo Counter", "Hits in a row", Category.COMBAT, "combo", "hits streak",
                 () -> c().hudCombo, v -> c().hudCombo = v, hudBox(), HUD_EDITOR, null));
+        // Totems: readouts only. No auto-totem, no item moving: you still swap your own totems.
+        r.add(m("totempops", "Totem Pop Counter", "Counts totems players pop", Category.COMBAT, "totempop", "totem pop counter nametag",
+                () -> c().totemPops, v -> c().totemPops = v,
+                List.of(tog("On nametags", () -> c().totemPopNametags, v -> c().totemPopNametags = v),
+                        tog("Message in chat", () -> c().totemPopChat, v -> c().totemPopChat = v),
+                        tog("HUD list", () -> c().hudTotemPops, v -> c().hudTotemPops = v),
+                        tog("Box behind text", () -> c().hudBackground, v -> c().hudBackground = v)), HUD_EDITOR,
+                "Only shows pops the server already shows everyone"));
+        r.add(m("totems", "Totem Count", "How many totems you carry", Category.COMBAT, "totem", "totem count hud",
+                () -> c().hudTotems, v -> c().hudTotems = v, hudBox(), HUD_EDITOR, null));
+        r.add(m("lowtotem", "Low Totem Warning", "Red banner when totems run low", Category.COMBAT, "lowtotem", "totem warning alert low",
+                () -> c().lowTotemWarning, v -> c().lowTotemWarning = v,
+                List.of(sl("Warn at", 0, 5, 1, "", () -> c().lowTotemAt, v -> c().lowTotemAt = v),
+                        tog("Sound", () -> c().lowTotemSound, v -> c().lowTotemSound = v),
+                        tog("Offhand empty reminder", () -> c().offhandReminder, v -> c().offhandReminder = v)), null,
+                "A reminder only: you swap totems yourself"));
 
         // ---- Visual
+        r.add(m("motionblur", "Motion Blur", "Smooth trails when you turn", Category.VISUAL, "motionblur", "blur smooth trail cinematic",
+                () -> c().motionBlur, v -> { c().motionBlur = v; gg.pk.client.visual.MotionBlur.resetFailure(); },
+                List.of(sl("Strength", 10, 90, 5, "%", () -> c().motionBlurStrength, v -> c().motionBlurStrength = v)), null,
+                "Off while Reduce motion is on"));
+        r.add(m("particles", "Particle Limit", "Skip far-away particles for more FPS", Category.VISUAL, "particles", "performance fps particles cull",
+                () -> c().particleLimit, v -> c().particleLimit = v,
+                List.of(sl("Distance", 4, 64, 4, " blocks", () -> c().particleDistance, v -> c().particleDistance = v)), null, null));
+        r.add(m("colours", "PK Colours", "Accent colour, presets, Dark or Light", Category.VISUAL, "themes", "color colour accent theme light dark picker preset",
+                () -> !c().customAccent.isEmpty() || c().lightMode, v -> {
+                    if (!v) { c().customAccent = ""; c().accentPreset = ""; c().lightMode = false; }
+                    else if (c().customAccent.isEmpty()) c().customAccent = "#F2333F";
+                    gg.pk.client.ui.Pixel.applyMode(c().lightMode);
+                },
+                List.of(choice("Mode", List.of("dark", "light"), List.of("Dark", "Light"),
+                                () -> c().lightMode ? "light" : "dark",
+                                v -> { c().lightMode = "light".equals(v); gg.pk.client.ui.Pixel.applyMode(c().lightMode); }),
+                        tog("HUD follows Light mode", () -> c().lightHud, v -> c().lightHud = v),
+                        choice("Accent preset", presetIds(), presetNames(), () -> c().accentPreset.isEmpty() ? "custom" : c().accentPreset, v -> {
+                            if ("custom".equals(v)) c().accentPreset = "";
+                            for (var p : gg.pk.client.screen.ColorPickerScreen.PRESETS) if (p.id().equals(v)) {
+                                c().customAccent = gg.pk.client.util.Colors.toHex(p.accent()); c().accentPreset = p.id();
+                            }
+                        })),
+                open(gg.pk.client.screen.ColorPickerScreen::new), null));
+        r.add(m("inventory", "Smooth Inventory", "Inventories pop open and close smoothly", Category.VISUAL, "items", "inventory chest animation tint colour",
+                () -> c().inventoryAnim || c().inventoryTint, v -> { c().inventoryAnim = v; if (!v) c().inventoryTint = false; },
+                List.of(tog("Open / close animation", () -> c().inventoryAnim, v -> c().inventoryAnim = v),
+                        tog("Colour tint", () -> c().inventoryTint, v -> c().inventoryTint = v),
+                        sl("Tint strength", 5, 60, 5, "%", () -> c().inventoryTintStrength, v -> c().inventoryTintStrength = v),
+                        colour("Tint colour", () -> c().inventoryColor.isEmpty() ? "#F2333F" : c().inventoryColor, v -> c().inventoryColor = v)),
+                open(gg.pk.client.screen.ColorPickerScreen::new), "Animation is off while Reduce motion is on"));
         r.add(m("fullbright", "Fullbright", "See in the dark", Category.VISUAL, "fullbright", "gamma brightness night",
                 () -> c().fullbright, v -> c().fullbright = v, List.of(), null, null));
         r.add(m("outline", "Block Outline", "Colour of the block you look at", Category.VISUAL, "outline", "selection highlight",
@@ -179,7 +232,11 @@ public final class PkModules {
         // ---- Utility
         r.add(m("zoom", "Zoom", "Hold C to zoom, scroll to adjust", Category.UTILITY, "zoom", "spyglass optifine",
                 () -> c().zoom, v -> c().zoom = v,
-                List.of(tog("Scroll to adjust", () -> c().zoomScroll, v -> c().zoomScroll = v)), null, null));
+                List.of(sl("Zoom", 2, 10, 1, "x", () -> c().zoomLevel, v -> c().zoomLevel = v),
+                        tog("Smooth zoom", () -> c().zoomSmooth, v -> c().zoomSmooth = v),
+                        tog("Scroll to adjust", () -> c().zoomScroll, v -> c().zoomScroll = v),
+                        tog("Calmer mouse while zoomed", () -> c().zoomSensitivity, v -> c().zoomSensitivity = v),
+                        tog("Cinematic camera while zoomed", () -> c().zoomCinematic, v -> c().zoomCinematic = v)), null, null));
         r.add(m("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, "freelook", "perspective camera 360",
                 () -> c().freelook, v -> c().freelook = v,
                 List.of(tog("Allow on servers", () -> c().freelookServers, v -> c().freelookServers = v)), null,
@@ -213,9 +270,29 @@ public final class PkModules {
                 () -> c().autoGG, v -> c().autoGG = v,
                 List.of(choice("Message", List.of("gg", "GG", "gg wp", "good game"), List.of("gg", "GG", "gg wp", "good game"),
                         () -> c().autoGGText, v -> c().autoGGText = v)), null, "Servers only, at most once every 15 s"));
+        r.add(new Module("pkskins", "PK Skins", "PK skins on players, with slim arms", Category.SOCIAL, "party", "skin skins refresh slim alex steve",
+                gg.pk.client.pk.PkSkins::enabled, gg.pk.client.pk.PkSocial::setPkSkins, List.of(),
+                () -> {
+                    gg.pk.client.pk.PkSocial.refreshSkins();
+                    MinecraftClient.getInstance().inGameHud.setOverlayMessage(net.minecraft.text.Text.literal("PK skins refreshed"), false);
+                }, "Needs PK Launcher for PK skins; vanilla skin otherwise"));
         r.add(m("party", "Party HUD", "Your PK Party and who is talking", Category.SOCIAL, "party", "friends voice",
                 () -> c().hudParty, v -> c().hudParty = v, hudBox(), HUD_EDITOR, "Needs PK Launcher"));
         return r;
+    }
+
+    private static List<String> presetIds() {
+        List<String> l = new ArrayList<>();
+        l.add("custom");
+        for (var p : gg.pk.client.screen.ColorPickerScreen.PRESETS) l.add(p.id());
+        return l;
+    }
+
+    private static List<String> presetNames() {
+        List<String> l = new ArrayList<>();
+        l.add("Custom");
+        for (var p : gg.pk.client.screen.ColorPickerScreen.PRESETS) l.add(p.name());
+        return l;
     }
 
     private static List<String> styleIds() {

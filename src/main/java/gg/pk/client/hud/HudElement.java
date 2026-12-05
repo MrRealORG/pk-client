@@ -122,6 +122,40 @@ public enum HudElement {
             }
         }
     },
+    TOTEMS("totems", "Totem count", c -> c.hudTotems, (c, v) -> c.hudTotems = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            if (mc.player == null) return null;
+            return new int[]{3 + 16 + 4 + Math.max(PkFont.width(tr, "00"), PkFont.width(tr, Snap.TOTEM_TXT)) + PAD, 18};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            box(ctx, w, h);
+            if (Snap.TOTEM == null) return;
+            ctx.drawItem(Snap.TOTEM, 3, 1);
+            int n = gg.pk.client.mods.Totems.count();
+            boolean low = n <= PkConfig.get().lowTotemAt;
+            PkFont.draw(ctx, tr, Snap.TOTEM_TXT, 23, 5, low ? PkTheme.accent() : INK);
+        }
+    },
+    TOTEM_POPS("totempops", "Totem pops", c -> c.hudTotemPops && c.totemPops, (c, v) -> c.hudTotemPops = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            List<String[]> rows = Snap.POPS;
+            if (rows.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "Totem pops") + PAD, 15} : null;
+            int w = PkFont.width(tr, "TOTEM POPS");
+            for (String[] r : rows) w = Math.max(w, PkFont.width(tr, r[0]) + 8 + PkFont.width(tr, r[1]));
+            return new int[]{PAD + w + PAD, 4 + LINE + rows.size() * LINE + 2};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            List<String[]> rows = Snap.POPS;
+            box(ctx, w, h);
+            if (rows.isEmpty()) { PkFont.draw(ctx, tr, "Totem pops", PAD, 4, MUTE); return; }
+            PkFont.draw(ctx, tr, "TOTEM POPS", PAD, 4, label());
+            for (int i = 0; i < rows.size(); i++) {
+                int y = 4 + LINE + i * LINE;
+                PkFont.draw(ctx, tr, rows.get(i)[0], PAD, y, INK);
+                PkFont.draw(ctx, tr, rows.get(i)[1], w - PAD - PkFont.width(tr, rows.get(i)[1]), y, 0xFFF5C02E);
+            }
+        }
+    },
     COMPASS("compass", "Direction bar", c -> c.hudCompass, (c, v) -> c.hudCompass = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
             return mc.player == null ? null : new int[]{COMPASS_W, 24};
@@ -248,7 +282,7 @@ public enum HudElement {
                     ctx.fill(PAD, y + 1, PAD + 6, y + 2, dot); ctx.fill(PAD, y + 5, PAD + 6, y + 6, dot);
                     ctx.fill(PAD, y + 1, PAD + 1, y + 6, dot); ctx.fill(PAD + 5, y + 1, PAD + 6, y + 6, dot);
                 } else ctx.fill(PAD + (p.speaking() ? 0 : 1), y + (p.speaking() ? 1 : 2), PAD + (p.speaking() ? 6 : 5), y + (p.speaking() ? 7 : 6), dot);
-                PkFont.draw(ctx, tr, p.name(), PAD + 10, y, p.speaking() ? INK : 0xFFC9CAD3);
+                PkFont.draw(ctx, tr, p.name(), PAD + 10, y, p.speaking() ? INK : MUTE);
                 if (p.host()) ctx.fill(PAD + 10 + PkFont.width(tr, p.name()) + 3, y + 3, PAD + 10 + PkFont.width(tr, p.name()) + 7, y + 7, 0xFFF5C02E);
             }
         }
@@ -267,7 +301,7 @@ public enum HudElement {
             int sy = my + 20 + G;
             boolean jump = o.jumpKey.isPressed();
             Round.fill(ctx, 0, sy, w, 9, 2, jump ? KEY_DOWN : keyBg());
-            ctx.fill(w / 2 - 10, sy + 4, w / 2 + 10, sy + 5, jump ? 0xFF141518 : INK);
+            ctx.fill(w / 2 - 10, sy + 4, w / 2 + 10, sy + 5, jump ? KEY_DOWN_INK : INK);
         }
     };
 
@@ -296,6 +330,10 @@ public enum HudElement {
         private static int cpsL = -1, cpsR = -1;
         static List<gg.pk.client.link.PkLink.PartyMember> PARTY = List.of();
         static ItemStack ARROW, TOTEM;
+        static String TOTEM_TXT = "0";
+        private static int totemN = -1;
+        static List<String[]> POPS = List.of();
+        private static long popsAt;
         private static final String[] DEG = new String[360];
         private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
 
@@ -318,6 +356,15 @@ public enum HudElement {
             if (l != cpsL) { cpsL = l; cpsLeft = l + " CPS"; }
             if (r != cpsR) { cpsR = r; cpsRight = r + " CPS"; }
             PARTY = gg.pk.client.link.PkLink.party();
+            int tn = gg.pk.client.mods.Totems.count();
+            if (tn != totemN) { totemN = tn; TOTEM_TXT = Integer.toString(tn); }
+            long now = System.currentTimeMillis();
+            if (now - popsAt > 250) {   // 4 times a second is plenty for a list of names
+                popsAt = now;
+                List<String[]> rows = new ArrayList<>();
+                for (var e : gg.pk.client.mods.Totems.POPS.recent(5)) rows.add(new String[]{e.name(), Integer.toString(e.pops())});
+                POPS = rows;
+            }
             ClientPlayerEntity p = mc.player;
             EFFECTS.clear(); EFFECT_NAME.clear(); EFFECT_TIME.clear();
             ARMOR.clear(); ARMOR_TXT.clear(); ARMOR_LOW.clear();
@@ -371,7 +418,17 @@ public enum HudElement {
 
     /** Cached values() (values() clones the array every call). */
     public static final HudElement[] VALUES = values();
-    static final int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE;
+    /** HUD colours; {@link #applyMode} swaps them for Light mode. */
+    static int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE, KEY_DOWN_INK = 0xFF141518, BOX = 0xFF0B0C0E;
+    private static boolean light;
+
+    /** Light HUD: pale boxes with dark text. Called every tick (no-op unless it changed). */
+    public static void applyMode(boolean l) {
+        if (l == light) return;
+        light = l;
+        if (l) { INK = 0xFF16171B; MUTE = 0xFF5D5F68; KEY_DOWN = 0xE616171B; KEY_DOWN_INK = 0xFFF3F1EE; BOX = 0xFFF4F2EE; }
+        else { INK = 0xFFF3F1EE; MUTE = 0xFFA3A6AD; KEY_DOWN = 0xE6F3F1EE; KEY_DOWN_INK = 0xFF141518; BOX = 0xFF0B0C0E; }
+    }
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     public final String id, title;
@@ -425,7 +482,7 @@ public enum HudElement {
 
     static void box(DrawContext ctx, int w, int h) {
         if (pass == 2) return;
-        if (PkConfig.get().hudBackground) Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(0xFF0B0C0E, 0.62f));
+        if (PkConfig.get().hudBackground) Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(BOX, light ? 0.78f : 0.62f));
     }
 
     /** Items whose background is the plain box (everything but keystrokes, which draws its own keys). */
@@ -433,11 +490,11 @@ public enum HudElement {
 
     static int label() { return PkTheme.accent(); }
 
-    static int keyBg() { return Colors.withAlpha(0xFF0B0C0E, PkConfig.get().hudBackground ? 0.62f : 0.3f); }
+    static int keyBg() { return Colors.withAlpha(BOX, PkConfig.get().hudBackground ? (light ? 0.78f : 0.62f) : 0.3f); }
 
     static void key(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label, String sub, boolean down) {
         Round.fill(ctx, x, y, w, h, 3, down ? KEY_DOWN : keyBg());
-        int col = down ? 0xFF141518 : INK;
+        int col = down ? KEY_DOWN_INK : INK;
         if (sub == null) {
             PkFont.drawBold(ctx, tr, label, x + (w - PkFont.boldWidth(tr, label)) / 2, y + (h - 8) / 2, col);
         } else {

@@ -61,8 +61,48 @@ public final class SkinView {
 
     public static boolean slim() {
         if (launcherSkinReady) return launcherSlim;
+        java.util.UUID self = selfUuid();
+        if (gg.pk.client.pk.PkSkins.texture(self) != null) return gg.pk.client.pk.PkSkins.slim(self);
+        return accountSkin().model() == SkinTextures.Model.SLIM;
+    }
+
+    // ---- the account's own skin. The session's GameProfile carries no textures, so asking the skin provider with
+    // it always gave the default Steve/Alex. Use the in-world player entry when there is one, else fetch the signed
+    // profile once (off the game thread) and let the skin provider download its skin.
+    private static volatile SkinTextures fetched;
+    private static volatile boolean fetching;
+    private static long fetchedAt;
+
+    private static java.util.UUID selfUuid() {
+        var session = MinecraftClient.getInstance().getSession();
+        return session == null ? null : session.getUuidOrNull();
+    }
+
+    /** Forget the fetched account skin (Refresh skins, account switch). */
+    public static void refreshAccountSkin() { fetched = null; fetchedAt = 0; }
+
+    static SkinTextures accountSkin() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        return mc.getSkinProvider().getSkinTextures(mc.getGameProfile()).model() == SkinTextures.Model.SLIM;
+        java.util.UUID self = selfUuid();
+        if (self != null && mc.getNetworkHandler() != null) {
+            var entry = mc.getNetworkHandler().getPlayerListEntry(self);
+            if (entry != null) return entry.getSkinTextures();
+        }
+        SkinTextures f = fetched;
+        if (f != null) return f;
+        long now = System.currentTimeMillis();
+        if (self != null && !fetching && now - fetchedAt > 60_000) {
+            fetching = true;
+            fetchedAt = now;
+            java.util.concurrent.CompletableFuture.supplyAsync(() -> mc.getSessionService().fetchProfile(self, false), net.minecraft.util.Util.getDownloadWorkerExecutor())
+                    .thenCompose(r -> r == null ? java.util.concurrent.CompletableFuture.completedFuture(java.util.Optional.<SkinTextures>empty())
+                            : mc.getSkinProvider().fetchSkinTextures(r.profile()))
+                    .whenComplete((opt, err) -> {
+                        if (err == null && opt != null && opt.isPresent()) fetched = opt.get();
+                        fetching = false;
+                    });
+        }
+        return mc.getSkinProvider().getSkinTextures(mc.getGameProfile());   // default until the real one arrives
     }
 
     /** Draws the standing skin with its feet at (cx, bottom), height in pixels. */
@@ -73,9 +113,13 @@ public final class SkinView {
             tex = LAUNCHER_SKIN;
             slim = launcherSlim;
             legacy = launcherLegacy;
+        } else if (gg.pk.client.pk.PkSkins.texture(selfUuid()) != null) {
+            // PK skin (backend, via the launcher) when there is one
+            tex = gg.pk.client.pk.PkSkins.texture(selfUuid());
+            slim = gg.pk.client.pk.PkSkins.slim(selfUuid());
+            legacy = false;   // PkSkins always stores 64x64 (legacy skins are converted)
         } else {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            SkinTextures st = mc.getSkinProvider().getSkinTextures(mc.getGameProfile());
+            SkinTextures st = accountSkin();
             tex = st.texture();
             slim = st.model() == SkinTextures.Model.SLIM;
             legacy = false;
@@ -113,31 +157,34 @@ public final class SkinView {
         Identifier tex;
         int texH = 64;
         if (launcherSkinReady) { tex = LAUNCHER_SKIN; if (launcherLegacy) texH = 32; }
-        else {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            tex = mc.getSkinProvider().getSkinTextures(mc.getGameProfile()).texture();
-        }
+        else if (gg.pk.client.pk.PkSkins.texture(selfUuid()) != null) tex = gg.pk.client.pk.PkSkins.texture(selfUuid());
+        else tex = accountSkin().texture();
         ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 8, 8, size, size, 8, 8, 64, texH);
         ctx.drawTexture(RenderLayer::getGuiTextured, tex, x, y, 40, 8, size, size, 8, 8, 64, texH);
     }
 
     private static final java.util.Map<String, Identifier> FILES = new java.util.HashMap<>();
+    private static final java.util.Set<Identifier> LEGACY_FILES = new java.util.HashSet<>();
 
     /** Face of a skin file in the library (loaded once, on the game thread). */
     public static void faceFromFile(DrawContext ctx, java.nio.file.Path file, String key, int x, int y, int size) {
         Identifier id = FILES.computeIfAbsent(key, k -> {
             try {
                 NativeImage img = NativeImage.read(java.nio.file.Files.readAllBytes(file));
+                if (img.getWidth() != 64 || (img.getHeight() != 64 && img.getHeight() != 32)) { img.close(); return null; }
+                boolean legacy = img.getHeight() == 32;
                 Identifier nid = Identifier.of("pk-client", "dynamic/skinlib_" + k.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_"));
                 MinecraftClient.getInstance().getTextureManager().registerTexture(nid, new NativeImageBackedTexture(img));
+                if (legacy) LEGACY_FILES.add(nid);
                 return nid;
             } catch (Exception e) {
                 return null;
             }
         });
         if (id == null) { PkDraw.soft(ctx, x, y, size, size, gg.pk.client.theme.PkTheme.panelRaised()); return; }
-        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 8, 8, size, size, 8, 8, 64, 64);
-        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 40, 8, size, size, 8, 8, 64, 64);
+        int th = LEGACY_FILES.contains(id) ? 32 : 64;
+        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 8, 8, size, size, 8, 8, 64, th);
+        ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 40, 8, size, size, 8, 8, 64, th);
     }
 
     private static void part(DrawContext ctx, Identifier tex, int texH, int x, int y, int w, int h, int su, int sv, int u) {

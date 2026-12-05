@@ -28,7 +28,11 @@
     "PlayerListHudPkMixin",
     "PlayerListEntryPkMixin",
     "PartyOutlinePkMixin",
-    "PartyOutlineColorPkMixin"
+    "PartyOutlineColorPkMixin",
+    "EntityStatusPkMixin",
+    "ParticleLimitPkMixin",
+    "ZoomMousePkMixin",
+    "HandledScreenPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

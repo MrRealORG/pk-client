@@ -46,6 +46,8 @@ public final class PkHud {
         lastX = p.getX();
         lastZ = p.getZ();
         measured = true;
+        var cfg = gg.pk.client.config.PkConfig.get();
+        HudElement.applyMode(cfg.lightMode && cfg.lightHud);
         HudElement.refreshAll(mc);
         dirty = true;
     }
@@ -81,6 +83,22 @@ public final class PkHud {
         HudElement.pass = 2;
         for (int i = 0; i < placedCount; i++) HudLayout.draw(ctx, mc, placed[i], false);
         HudElement.pass = 0;
+        drawTotemBanner(ctx, mc, sw);
+    }
+
+    /** Low totem / offhand banner: centred under the direction bar, red, fades out. */
+    private static void drawTotemBanner(DrawContext ctx, MinecraftClient mc, int sw) {
+        String b = gg.pk.client.mods.Totems.banner(System.currentTimeMillis());
+        if (b == null) return;
+        var tr = mc.textRenderer;
+        int w = gg.pk.client.ui.PkFont.boldWidth(tr, b) + 16, h = 16;
+        int x = (sw - w) / 2, y = 34;
+        boolean blink = !gg.pk.client.config.PkConfig.get().reduceMotion && (System.currentTimeMillis() / 300) % 2 == 0;
+        ctx.fill(x, y, x + w, y + h, 0xE0121316);
+        int red = gg.pk.client.theme.PkTheme.accent();
+        ctx.fill(x, y, x + w, y + 2, red);
+        ctx.fill(x, y + h - 2, x + w, y + h, red);
+        gg.pk.client.ui.PkFont.drawBold(ctx, tr, b, x + 8, y + 4, blink ? 0xFFFFFFFF : red);
     }
 
     static String timeLeft(int ticks) {
