@@ -17,11 +17,12 @@ public abstract class GameRendererMixin {
     @Shadow @Final private MinecraftClient client;
     @Shadow @Final private Pool pool;
 
-    /** Colour filter on the world image only: runs before the HUD and menus are drawn. */
+    /** Colour filter, then motion blur, on the world image only: runs before the HUD and menus are drawn. */
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/render/GameRenderer;renderWorld(Lnet/minecraft/client/render/RenderTickCounter;)V",
             shift = At.Shift.AFTER), require = 0)
     private void pk$colorFilter(RenderTickCounter counter, boolean tick, CallbackInfo ci) {
         ColorFilterRenderer.apply(this.client, this.pool);
+        gg.pk.client.visual.MotionBlur.apply(this.client);
     }
 }

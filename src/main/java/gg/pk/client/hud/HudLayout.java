@@ -19,7 +19,7 @@ public final class HudLayout {
 
     private static final HudElement[] LEFT_STACK = {
             HudElement.FPS, HudElement.CPS, HudElement.PING, HudElement.SPEED, HudElement.CLOCK, HudElement.DAY,
-            HudElement.BIOME, HudElement.MEMORY, HudElement.SERVER, HudElement.COMBO, HudElement.REACH, HudElement.ITEMS, HudElement.COORDS};
+            HudElement.BIOME, HudElement.MEMORY, HudElement.SERVER, HudElement.COMBO, HudElement.REACH, HudElement.ITEMS, HudElement.TOTEMS, HudElement.TOTEM_POPS, HudElement.COORDS};
 
     private HudLayout() {}
 

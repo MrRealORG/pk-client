@@ -90,7 +90,10 @@ public final class PkClient implements ClientModInitializer {
             gg.pk.client.hud.PkHud.render(ctx);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            gg.pk.client.mods.Totems.tick(client);
+            gg.pk.client.ui.Pixel.applyMode(PkConfig.get().lightMode);
             gg.pk.client.hud.PkHud.tick(client);
+            PkConfig.flush(false);
             gg.pk.client.mods.WaypointRender.tick(client);
             while (waypointsKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.WaypointsScreen(null));
@@ -106,7 +109,7 @@ public final class PkClient implements ClientModInitializer {
                 if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.HudEditorScreen(null));
             }
             while (menuKey.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkModsScreen(null));
+                if (client.currentScreen == null) client.setScreen(new gg.pk.client.menu.PkMenuOverlay(null));
             }
             // Tell PK Launcher where the player is (server, real FPS) every 10 s while connected.
             if (++statusTicks >= 200) {
@@ -126,7 +129,7 @@ public final class PkClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof GameMenuScreen menu && menu.shouldShowMenu()) {
                 Screens.getButtons(screen).add(new PkButton(4, 4, 64, 16, "PK Menu", PkButton.Style.PRIMARY,
-                        () -> client.setScreen(new gg.pk.client.screen.PkModsScreen(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
+                        () -> client.setScreen(new gg.pk.client.menu.PkMenuOverlay(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
             }
         });
 
@@ -140,7 +143,7 @@ public final class PkClient implements ClientModInitializer {
             public Identifier getFabricId() { return Identifier.of(MOD_ID, "reload"); }
 
             @Override
-            public void reload(ResourceManager manager) { ColorFilterRenderer.resetFailure(); }
+            public void reload(ResourceManager manager) { ColorFilterRenderer.resetFailure(); gg.pk.client.visual.MotionBlur.resetFailure(); }
         });
 
         bridge = new PkBridge(MinecraftClient.getInstance()::execute, new PkBridge.Listener() {
@@ -236,7 +239,7 @@ public final class PkClient implements ClientModInitializer {
         gg.pk.client.pk.PkSocial.init(bridge);
         bridge.start();
         gg.pk.client.install.Discover.init(version());
-        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> bridge.close());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { PkConfig.flush(true); bridge.close(); });
         // Fabric turns PK Look on the first time it sees it, but only in memory. Save it to options.txt right away,
         // so a first session that closes without touching options does not lose the PK look on the next start.
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
@@ -246,6 +249,7 @@ public final class PkClient implements ClientModInitializer {
                 c.options.write();
             }
         });
+        gg.pk.client.menu.MenuInit.init();   // PK Menu v2: menu, modules, first launch (feat/menu-v2)
         LOG.info("PK Client {} ready", version());
     }
 

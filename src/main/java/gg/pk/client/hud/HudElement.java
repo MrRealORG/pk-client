@@ -96,29 +96,63 @@ public enum HudElement {
     },
     ITEMS("items", "Item counter", c -> c.hudItems, (c, v) -> c.hudItems = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
-            int[] n = itemCounts(mc);
+            int[] n = Snap.COUNTS;
             int shown = (n[0] > 0 ? 1 : 0) + (n[1] > 0 ? 1 : 0);
             if (shown == 0) return preview ? new int[]{PAD + PkFont.width(tr, "Arrows and totems") + PAD, 15} : null;
             int w = 0;
-            if (n[0] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Integer.toString(n[0])) + 3;
-            if (n[1] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Integer.toString(n[1])) + 3;
+            if (n[0] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Snap.COUNT_TXT[0]) + 3;
+            if (n[1] > 0) w += 3 + 16 + 3 + PkFont.width(tr, Snap.COUNT_TXT[1]) + 3;
             return new int[]{w + 2, 18};
         }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
-            int[] n = itemCounts(mc);
+            int[] n = Snap.COUNTS;
             box(ctx, w, h);
             if (n[0] == 0 && n[1] == 0) { PkFont.draw(ctx, tr, "Arrows and totems", PAD, 4, MUTE); return; }
             int x = 3;
             if (n[0] > 0) {
-                ctx.drawItem(new ItemStack(net.minecraft.item.Items.ARROW), x, 1);
+                ctx.drawItem(Snap.ARROW, x, 1);
                 x += 19;
-                PkFont.draw(ctx, tr, Integer.toString(n[0]), x, 5, INK);
-                x += PkFont.width(tr, Integer.toString(n[0])) + 6;
+                PkFont.draw(ctx, tr, Snap.COUNT_TXT[0], x, 5, INK);
+                x += PkFont.width(tr, Snap.COUNT_TXT[0]) + 6;
             }
             if (n[1] > 0) {
-                ctx.drawItem(new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), x, 1);
+                ctx.drawItem(Snap.TOTEM, x, 1);
                 x += 19;
-                PkFont.draw(ctx, tr, Integer.toString(n[1]), x, 5, n[1] == 1 ? PkTheme.accent() : INK);
+                PkFont.draw(ctx, tr, Snap.COUNT_TXT[1], x, 5, n[1] == 1 ? PkTheme.accent() : INK);
+            }
+        }
+    },
+    TOTEMS("totems", "Totem count", c -> c.hudTotems, (c, v) -> c.hudTotems = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            if (mc.player == null) return null;
+            return new int[]{3 + 16 + 4 + Math.max(PkFont.width(tr, "00"), PkFont.width(tr, Snap.TOTEM_TXT)) + PAD, 18};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            box(ctx, w, h);
+            if (Snap.TOTEM == null) return;
+            ctx.drawItem(Snap.TOTEM, 3, 1);
+            int n = gg.pk.client.mods.Totems.count();
+            boolean low = n <= PkConfig.get().lowTotemAt;
+            PkFont.draw(ctx, tr, Snap.TOTEM_TXT, 23, 5, low ? PkTheme.accent() : INK);
+        }
+    },
+    TOTEM_POPS("totempops", "Totem pops", c -> c.hudTotemPops && c.totemPops, (c, v) -> c.hudTotemPops = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            List<String[]> rows = Snap.POPS;
+            if (rows.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "Totem pops") + PAD, 15} : null;
+            int w = PkFont.width(tr, "TOTEM POPS");
+            for (String[] r : rows) w = Math.max(w, PkFont.width(tr, r[0]) + 8 + PkFont.width(tr, r[1]));
+            return new int[]{PAD + w + PAD, 4 + LINE + rows.size() * LINE + 2};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            List<String[]> rows = Snap.POPS;
+            box(ctx, w, h);
+            if (rows.isEmpty()) { PkFont.draw(ctx, tr, "Totem pops", PAD, 4, MUTE); return; }
+            PkFont.draw(ctx, tr, "TOTEM POPS", PAD, 4, label());
+            for (int i = 0; i < rows.size(); i++) {
+                int y = 4 + LINE + i * LINE;
+                PkFont.draw(ctx, tr, rows.get(i)[0], PAD, y, INK);
+                PkFont.draw(ctx, tr, rows.get(i)[1], w - PAD - PkFont.width(tr, rows.get(i)[1]), y, 0xFFF5C02E);
             }
         }
     },
@@ -152,83 +186,104 @@ public enum HudElement {
             }
             // centre marker and exact degrees
             ctx.fill(cx - 1, 0, cx + 1, 3, PkTheme.accent());
-            String deg = Math.round(heading) % 360 + "\u00b0";
+            String deg = Snap.degrees(Math.round(heading));
             PkFont.draw(ctx, tr, deg, cx - PkFont.width(tr, deg) / 2, h - 10, MUTE);
         }
     },
     COORDS("coords", "Coordinates", c -> c.hudCoords, (c, v) -> c.hudCoords = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
             if (mc.player == null) return null;
-            String[] v = coords(mc.player);
+            String[] v = Snap.COORDS;
             int vw = 0;
             for (String s : v) vw = Math.max(vw, PkFont.width(tr, s));
             int lw = PkFont.width(tr, "X");
             int fw = Math.max(PkFont.boldWidth(tr, "W"), PkFont.width(tr, "+X"));
-            return new int[]{PAD + lw + 5 + vw + 10 + fw + PAD, 4 + 3 * LINE + 2};
+            int w = PAD + lw + 5 + vw + 10 + fw + PAD;
+            boolean biome = PkConfig.get().coordsBiome && Snap.biome != null;
+            if (biome) w = Math.max(w, PAD + PkFont.width(tr, Snap.biome) + PAD);
+            return new int[]{w, 4 + 3 * LINE + 2 + (biome ? LINE : 0)};
         }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
             box(ctx, w, h);
-            String[] v = coords(mc.player);
-            String[] l = {"X", "Y", "Z"};
+            String[] v = Snap.COORDS;
             int lw = PkFont.width(tr, "X");
             for (int i = 0; i < 3; i++) {
-                PkFont.draw(ctx, tr, l[i], PAD, 4 + i * LINE, label());
+                PkFont.draw(ctx, tr, AXES[i], PAD, 4 + i * LINE, label());
                 PkFont.draw(ctx, tr, v[i], PAD + lw + 5, 4 + i * LINE, INK);
             }
-            Direction d = mc.player.getHorizontalFacing();
-            String letter = d.asString().substring(0, 1).toUpperCase(Locale.ROOT);
-            String ax = switch (d) { case NORTH -> "-Z"; case SOUTH -> "+Z"; case EAST -> "+X"; case WEST -> "-X"; default -> ""; };
             int fw = Math.max(PkFont.boldWidth(tr, "W"), PkFont.width(tr, "+X"));
             int fx = w - PAD - fw;
-            PkFont.drawBold(ctx, tr, letter, fx + (fw - PkFont.boldWidth(tr, letter)) / 2, 4 + LINE / 2, INK);
-            PkFont.draw(ctx, tr, ax, fx + (fw - PkFont.width(tr, ax)) / 2, 4 + LINE / 2 + LINE, MUTE);
+            PkFont.drawBold(ctx, tr, Snap.facing, fx + (fw - PkFont.boldWidth(tr, Snap.facing)) / 2, 4 + LINE / 2, INK);
+            PkFont.draw(ctx, tr, Snap.facingAxis, fx + (fw - PkFont.width(tr, Snap.facingAxis)) / 2, 4 + LINE / 2 + LINE, MUTE);
+            if (PkConfig.get().coordsBiome && Snap.biome != null) PkFont.draw(ctx, tr, Snap.biome, PAD, 4 + 3 * LINE, MUTE);
         }
     },
     POTIONS("potions", "Potion effects", c -> c.hudPotions, (c, v) -> c.hudPotions = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
-            List<StatusEffectInstance> list = effects(mc);
+            List<StatusEffectInstance> list = Snap.EFFECTS;
             if (list.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "Potion effects") + PAD, 15} : null;
             int w = 0;
-            for (StatusEffectInstance e : list) w = Math.max(w, Math.max(PkFont.width(tr, effectName(e)), PkFont.width(tr, effectTime(e))));
+            for (int i = 0; i < list.size(); i++) w = Math.max(w, Math.max(PkFont.width(tr, Snap.EFFECT_NAME.get(i)), PkFont.width(tr, Snap.EFFECT_TIME.get(i))));
             return new int[]{4 + 16 + 5 + w + PAD, list.size() * 22 + 2};
         }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
-            List<StatusEffectInstance> list = effects(mc);
+            List<StatusEffectInstance> list = Snap.EFFECTS;
             box(ctx, w, h);
             if (list.isEmpty()) { PkFont.draw(ctx, tr, "Potion effects", PAD, 4, MUTE); return; }
             for (int i = 0; i < list.size(); i++) {
                 StatusEffectInstance e = list.get(i);
                 int y = 1 + i * 22;
                 var sprite = mc.getStatusEffectSpriteManager().getSprite(e.getEffectType());
-                ctx.drawSpriteStretched(RenderLayer::getGuiTextured, sprite, 4, y + 3, 16, 16);
-                PkFont.draw(ctx, tr, effectName(e), 25, y + 2, INK);
+                ctx.drawSpriteStretched(GUI_TEXTURED, sprite, 4, y + 3, 16, 16);
+                PkFont.draw(ctx, tr, Snap.EFFECT_NAME.get(i), 25, y + 2, INK);
                 boolean ending = !e.isInfinite() && e.getDuration() < 200;
-                PkFont.draw(ctx, tr, effectTime(e), 25, y + 11, ending ? PkTheme.accent() : MUTE);
+                PkFont.draw(ctx, tr, Snap.EFFECT_TIME.get(i), 25, y + 11, ending ? PkTheme.accent() : MUTE);
             }
         }
     },
     ARMOR("armor", "Armor and held item", c -> c.hudArmor, (c, v) -> c.hudArmor = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
-            List<ItemStack> items = armor(mc);
+            List<ItemStack> items = Snap.ARMOR;
             if (items.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "Armor") + PAD, 15} : null;
             return new int[]{3 + 16 + 4 + PkFont.width(tr, "9999") + PAD, items.size() * 18 + 2};
         }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
-            List<ItemStack> items = armor(mc);
+            List<ItemStack> items = Snap.ARMOR;
             box(ctx, w, h);
             if (items.isEmpty()) { PkFont.draw(ctx, tr, "Armor", PAD, 4, MUTE); return; }
             for (int i = 0; i < items.size(); i++) {
                 ItemStack st = items.get(i);
                 int iy = 1 + i * 18;
                 ctx.drawItem(st, 3, iy + 1);
-                String n = null;
-                int col = INK;
-                if (st.isDamageable()) {
-                    int left = st.getMaxDamage() - st.getDamage();
-                    n = Integer.toString(left);
-                    if (left / (float) st.getMaxDamage() < 0.2f) col = PkTheme.accent();
-                } else if (st.getCount() > 1) n = Integer.toString(st.getCount());
-                if (n != null) PkFont.draw(ctx, tr, n, 23, iy + 5, col);
+                String n = Snap.ARMOR_TXT.get(i);
+                if (n != null) PkFont.draw(ctx, tr, n, 23, iy + 5, Snap.ARMOR_LOW.get(i) ? PkTheme.accent() : INK);
+            }
+        }
+    },
+    PARTY("party", "PK Party", c -> c.hudParty, (c, v) -> c.hudParty = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            List<gg.pk.client.link.PkLink.PartyMember> m = Snap.PARTY;
+            if (m.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "PK Party") + PAD, 15} : null;
+            int w = PkFont.width(tr, "PK PARTY");
+            for (int i = 0; i < m.size(); i++) w = Math.max(w, 10 + PkFont.width(tr, m.get(i).name()) + (m.get(i).host() ? 8 : 0));
+            return new int[]{PAD + w + PAD, 4 + LINE + m.size() * LINE + 2};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            List<gg.pk.client.link.PkLink.PartyMember> m = Snap.PARTY;
+            box(ctx, w, h);
+            if (m.isEmpty()) { PkFont.draw(ctx, tr, "PK Party", PAD, 4, MUTE); return; }
+            PkFont.draw(ctx, tr, "PK PARTY", PAD, 4, label());
+            for (int i = 0; i < m.size(); i++) {
+                var p = m.get(i);
+                int y = 4 + LINE + i * LINE;
+                // speaking = solid square in accent, muted = hollow grey, idle = small grey square
+                int dot = p.speaking() ? PkTheme.accent() : MUTE;
+                if (p.muted()) {
+                    ctx.fill(PAD, y + 1, PAD + 6, y + 2, dot); ctx.fill(PAD, y + 5, PAD + 6, y + 6, dot);
+                    ctx.fill(PAD, y + 1, PAD + 1, y + 6, dot); ctx.fill(PAD + 5, y + 1, PAD + 6, y + 6, dot);
+                } else ctx.fill(PAD + (p.speaking() ? 0 : 1), y + (p.speaking() ? 1 : 2), PAD + (p.speaking() ? 6 : 5), y + (p.speaking() ? 7 : 6), dot);
+                PkFont.draw(ctx, tr, p.name(), PAD + 10, y, p.speaking() ? INK : MUTE);
+                if (p.host()) ctx.fill(PAD + 10 + PkFont.width(tr, p.name()) + 3, y + 3, PAD + 10 + PkFont.width(tr, p.name()) + 7, y + 7, 0xFFF5C02E);
             }
         }
     },
@@ -241,17 +296,139 @@ public enum HudElement {
             key(ctx, tr, K + G, K + G, K, K, "S", null, o.backKey.isPressed());
             key(ctx, tr, 2 * (K + G), K + G, K, K, "D", null, o.rightKey.isPressed());
             int half = (w - G) / 2, my = 2 * (K + G);
-            key(ctx, tr, 0, my, half, 20, "LMB", Cps.left() + " CPS", o.attackKey.isPressed());
-            key(ctx, tr, half + G, my, w - half - G, 20, "RMB", Cps.right() + " CPS", o.useKey.isPressed());
+            key(ctx, tr, 0, my, half, 20, "LMB", Snap.cpsLeft, o.attackKey.isPressed());
+            key(ctx, tr, half + G, my, w - half - G, 20, "RMB", Snap.cpsRight, o.useKey.isPressed());
             int sy = my + 20 + G;
             boolean jump = o.jumpKey.isPressed();
             Round.fill(ctx, 0, sy, w, 9, 2, jump ? KEY_DOWN : keyBg());
-            ctx.fill(w / 2 - 10, sy + 4, w / 2 + 10, sy + 5, jump ? 0xFF141518 : INK);
+            ctx.fill(w / 2 - 10, sy + 4, w / 2 + 10, sy + 5, jump ? KEY_DOWN_INK : INK);
         }
     };
 
     static final int PAD = 5, LINE = 10, K = 22, G = 2, COMPASS_W = 150;
-    static final int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE;
+    private static final String[] AXES = {"X", "Y", "Z"};
+    private static final java.util.function.Function<net.minecraft.util.Identifier, RenderLayer> GUI_TEXTURED = RenderLayer::getGuiTextured;
+
+    /**
+     * Per-tick snapshot of everything the HUD shows (20 times a second, on the client thread). The render path
+     * (every frame) only reads these fields, so drawing the HUD allocates nothing; strings are made at most once
+     * per tick and only when a value changed.
+     */
+    static final class Snap {
+        static final int[] COUNTS = new int[2];
+        static final String[] COUNT_TXT = {"0", "0"};
+        static final String[] COORDS = {"0", "0", "0"};
+        private static final int[] COORD_N = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        static String facing = "N", facingAxis = "-Z", biome;
+        private static Object biomeKey;
+        static final List<StatusEffectInstance> EFFECTS = new ArrayList<>();
+        static final List<String> EFFECT_NAME = new ArrayList<>(), EFFECT_TIME = new ArrayList<>();
+        static final List<ItemStack> ARMOR = new ArrayList<>();
+        static final List<String> ARMOR_TXT = new ArrayList<>();
+        static final List<Boolean> ARMOR_LOW = new ArrayList<>();
+        static String cpsLeft = "0 CPS", cpsRight = "0 CPS";
+        private static int cpsL = -1, cpsR = -1;
+        static List<gg.pk.client.link.PkLink.PartyMember> PARTY = List.of();
+        static ItemStack ARROW, TOTEM;
+        static String TOTEM_TXT = "0";
+        private static int totemN = -1;
+        static List<String[]> POPS = List.of();
+        private static long popsAt;
+        private static final String[] DEG = new String[360];
+        private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
+
+        static String degrees(int d) {
+            d = Math.floorMod(d, 360);
+            String s = DEG[d];
+            if (s == null) DEG[d] = s = d + "\u00b0";
+            return s;
+        }
+
+        static String num(int[] cache, int i, String old, int value) {
+            if (cache[i] == value && old != null) return old;
+            cache[i] = value;
+            return Integer.toString(value);
+        }
+
+        static void refresh(MinecraftClient mc) {
+            if (ARROW == null) { ARROW = new ItemStack(net.minecraft.item.Items.ARROW); TOTEM = new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING); }
+            int l = Cps.left(), r = Cps.right();
+            if (l != cpsL) { cpsL = l; cpsLeft = l + " CPS"; }
+            if (r != cpsR) { cpsR = r; cpsRight = r + " CPS"; }
+            PARTY = gg.pk.client.link.PkLink.party();
+            int tn = gg.pk.client.mods.Totems.count();
+            if (tn != totemN) { totemN = tn; TOTEM_TXT = Integer.toString(tn); }
+            long now = System.currentTimeMillis();
+            if (now - popsAt > 250) {   // 4 times a second is plenty for a list of names
+                popsAt = now;
+                List<String[]> rows = new ArrayList<>();
+                for (var e : gg.pk.client.mods.Totems.POPS.recent(5)) rows.add(new String[]{e.name(), Integer.toString(e.pops())});
+                POPS = rows;
+            }
+            ClientPlayerEntity p = mc.player;
+            EFFECTS.clear(); EFFECT_NAME.clear(); EFFECT_TIME.clear();
+            ARMOR.clear(); ARMOR_TXT.clear(); ARMOR_LOW.clear();
+            if (p == null) return;
+            int[] old = {COUNTS[0], COUNTS[1]};
+            int[] n = itemCounts(mc);
+            COUNTS[0] = n[0]; COUNTS[1] = n[1];
+            if (old[0] != n[0] || COUNT_TXT[0] == null) COUNT_TXT[0] = Integer.toString(n[0]);
+            if (old[1] != n[1] || COUNT_TXT[1] == null) COUNT_TXT[1] = Integer.toString(n[1]);
+            COORDS[0] = num(COORD_N, 0, COORDS[0], MathHelper.floor(p.getX()));
+            COORDS[1] = num(COORD_N, 1, COORDS[1], MathHelper.floor(p.getY()));
+            COORDS[2] = num(COORD_N, 2, COORDS[2], MathHelper.floor(p.getZ()));
+            Direction d = p.getHorizontalFacing();
+            facing = switch (d) { case NORTH -> "N"; case SOUTH -> "S"; case EAST -> "E"; case WEST -> "W"; default -> ""; };
+            facingAxis = switch (d) { case NORTH -> "-Z"; case SOUTH -> "+Z"; case EAST -> "+X"; case WEST -> "-X"; default -> ""; };
+            if (mc.world != null) {
+                var key = mc.world.getBiome(p.getBlockPos()).getKey();
+                Object k = key.isPresent() ? key.get() : null;
+                if (k != biomeKey) {
+                    biomeKey = k;
+                    biome = key.isEmpty() ? null : Text.translatable(key.get().getValue().toTranslationKey("biome")).getString();
+                }
+            }
+            for (StatusEffectInstance e : p.getStatusEffects()) {
+                if (!e.shouldShowIcon()) continue;
+                EFFECTS.add(e);
+                EFFECT_NAME.add(effectName(e));
+                EFFECT_TIME.add(effectTime(e));
+            }
+            for (EquipmentSlot s : SLOTS) {
+                ItemStack st = p.getEquippedStack(s);
+                if (st.isEmpty() || (s == EquipmentSlot.MAINHAND && !st.isDamageable())) continue;
+                ARMOR.add(st);
+                if (st.isDamageable()) {
+                    int left = st.getMaxDamage() - st.getDamage();
+                    ARMOR_TXT.add(Integer.toString(left));
+                    ARMOR_LOW.add(left / (float) st.getMaxDamage() < 0.2f);
+                } else {
+                    ARMOR_TXT.add(st.getCount() > 1 ? Integer.toString(st.getCount()) : null);
+                    ARMOR_LOW.add(false);
+                }
+            }
+        }
+    }
+
+    /** Called once per client tick: snapshot every value the HUD draws. */
+    public static void refreshAll(MinecraftClient mc) {
+        Snap.refresh(mc);
+        for (HudElement e : VALUES) e.snap = e.enabled() ? e.text(mc, false) : null;
+    }
+
+    /** Cached values() (values() clones the array every call). */
+    public static final HudElement[] VALUES = values();
+    /** HUD colours; {@link #applyMode} swaps them for Light mode. */
+    static int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE, KEY_DOWN_INK = 0xFF141518, BOX = 0xFF0B0C0E;
+    private static boolean light;
+
+    /** Light HUD: pale boxes with dark text. Called every tick (no-op unless it changed). */
+    public static void applyMode(boolean l) {
+        if (l == light) return;
+        light = l;
+        if (l) { INK = 0xFF16171B; MUTE = 0xFF5D5F68; KEY_DOWN = 0xE616171B; KEY_DOWN_INK = 0xFFF3F1EE; BOX = 0xFFF4F2EE; }
+        else { INK = 0xFFF3F1EE; MUTE = 0xFFA3A6AD; KEY_DOWN = 0xE6F3F1EE; KEY_DOWN_INK = 0xFF141518; BOX = 0xFF0B0C0E; }
+    }
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     public final String id, title;
@@ -271,15 +448,20 @@ public enum HudElement {
     /** One-line items return {label, value} (or {label, value, "muted"} for an editor placeholder); null hides them. */
     String[] text(MinecraftClient mc, boolean preview) { return null; }
 
+    /** Text for this tick (game mode), refreshed by {@link #refreshAll}; the render path only reads it. */
+    private String[] snap;
+
+    private String[] shown(MinecraftClient mc, boolean preview) { return preview ? text(mc, true) : snap; }
+
     /** Box size in HUD pixels, or null when there is nothing to show. */
     int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
-        String[] t = text(mc, preview);
+        String[] t = shown(mc, preview);
         if (t == null) return null;
         return new int[]{PAD + PkFont.width(tr, t[0]) + 4 + PkFont.width(tr, t[1]) + PAD, 15};
     }
 
     void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
-        String[] t = text(mc, preview);
+        String[] t = shown(mc, preview);
         if (t == null) return;
         box(ctx, w, h);
         boolean muted = t.length > 2;
@@ -294,17 +476,25 @@ public enum HudElement {
 
     // ---- shared look
 
+    /** 0 = draw everything (editor), 1 = backgrounds only, 2 = content only. The HUD draws all backgrounds, then
+     *  all content, so the GPU gets one batch of quads and one of text instead of switching per item. */
+    static int pass;
+
     static void box(DrawContext ctx, int w, int h) {
-        if (PkConfig.get().hudBackground) Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(0xFF0B0C0E, 0.62f));
+        if (pass == 2) return;
+        if (PkConfig.get().hudBackground) Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(BOX, light ? 0.78f : 0.62f));
     }
+
+    /** Items whose background is the plain box (everything but keystrokes, which draws its own keys). */
+    boolean hasBox() { return this != KEYSTROKES; }
 
     static int label() { return PkTheme.accent(); }
 
-    static int keyBg() { return Colors.withAlpha(0xFF0B0C0E, PkConfig.get().hudBackground ? 0.62f : 0.3f); }
+    static int keyBg() { return Colors.withAlpha(BOX, PkConfig.get().hudBackground ? (light ? 0.78f : 0.62f) : 0.3f); }
 
     static void key(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label, String sub, boolean down) {
         Round.fill(ctx, x, y, w, h, 3, down ? KEY_DOWN : keyBg());
-        int col = down ? 0xFF141518 : INK;
+        int col = down ? KEY_DOWN_INK : INK;
         if (sub == null) {
             PkFont.drawBold(ctx, tr, label, x + (w - PkFont.boldWidth(tr, label)) / 2, y + (h - 8) / 2, col);
         } else {
