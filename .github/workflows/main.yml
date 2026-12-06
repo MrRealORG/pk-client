@@ -56,3 +56,45 @@ jobs:
           name: test-reports
           path: build/reports/
           if-no-files-found: ignore
+
+  # PK Client for Minecraft 1.8.9 (Legacy Fabric): a separate Gradle build in legacy/, so it can never break the
+  # 1.21.4 build above. Gradle runs on Java 21; the mod itself is compiled for Java 8 (--release 8).
+  build-legacy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: legacy
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle (cache + wrapper validation)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build (1.8.9)
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon --stacktrace
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: pk-client-legacy-1.8.9-jar
+          path: |
+            legacy/build/libs/*.jar
+            !legacy/build/libs/*-sources.jar
+          if-no-files-found: error
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-test-reports
+          path: legacy/build/reports/
+          if-no-files-found: ignore

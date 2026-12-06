@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "pk-client",
+  "version": "${version}",
+  "name": "PK Client",
+  "description": "The all-in-one in-game client for PK Launcher (Minecraft 1.8.9, Legacy Fabric).",
+  "authors": ["Team RealHackers"],
+  "contact": { "homepage": "https://mrrealorg.github.io/pk-launcher-web/", "sources": "https://github.com/MrRealORG/pk-client" },
+  "license": "All-Rights-Reserved",
+  "icon": "assets/pk-client/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["gg.pk.legacy.PkLegacy"]
+  },
+  "mixins": ["pk-client-legacy.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.8.9",
+    "java": ">=8"
+  }
+}
