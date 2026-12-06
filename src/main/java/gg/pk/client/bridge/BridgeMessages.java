@@ -80,14 +80,23 @@ public final class BridgeMessages {
         public static final PkProfile SIGNED_OUT = new PkProfile(false, null, null, null, null, List.of(), null, null, false, null, List.of());
     }
 
-    /** One PK player from pk.players (public fields only). */
+    /**
+     * One PK player from pk.players (public fields only). {@code cosmeticColor} is the player's default cosmetic
+     * colour (opaque ARGB) or null (= PK indigo); {@code cosmeticColors} holds per-slot colours (slot -> ARGB).
+     */
     public record PkPlayer(java.util.UUID uuid, String pkUsername, String role, Integer level, String skinUrl, boolean slim,
-                           java.util.Map<String, String> cosmetics) {
+                           java.util.Map<String, String> cosmetics, Integer cosmeticColor,
+                           java.util.Map<String, Integer> cosmeticColors) {
         public PkPlayer(java.util.UUID uuid, String pkUsername, String role, Integer level, String skinUrl, boolean slim) {
-            this(uuid, pkUsername, role, level, skinUrl, slim, java.util.Map.of());
+            this(uuid, pkUsername, role, level, skinUrl, slim, java.util.Map.of(), null, java.util.Map.of());
+        }
+        public PkPlayer(java.util.UUID uuid, String pkUsername, String role, Integer level, String skinUrl, boolean slim,
+                        java.util.Map<String, String> cosmetics) {
+            this(uuid, pkUsername, role, level, skinUrl, slim, cosmetics, null, java.util.Map.of());
         }
         public PkPlayer {
             cosmetics = cosmetics == null ? java.util.Map.of() : java.util.Map.copyOf(cosmetics);
+            cosmeticColors = cosmeticColors == null ? java.util.Map.of() : java.util.Map.copyOf(cosmeticColors);
         }
     }
 
@@ -95,6 +104,28 @@ public final class BridgeMessages {
      * Optional {@code cosmetics} object on a pk.players entry ({slot: cosmeticId}, client v3). Raw strings only
      * (≤ 8 entries, ≤ 40 chars each); {@code gg.pk.client.cosmetics.Cosmetics.sanitize} keeps the known ones.
      */
+    /**
+     * Optional {@code cosmeticColors} object on a pk.players entry ({slot: "#rrggbb"}, cosmetics sync). Only
+     * valid colours for the six known slot ids (≤ 8 entries); opaque ARGB values.
+     */
+    static java.util.Map<String, Integer> cosmeticColorsOf(JsonObject p) {
+        JsonObject c = obj(p, "cosmeticColors");
+        if (c == null) return java.util.Map.of();
+        java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
+        for (var e : c.entrySet()) {
+            if (out.size() >= 8) break;
+            String slot = e.getKey().toLowerCase(java.util.Locale.ROOT);
+            if (gg.pk.client.cosmetics.Cosmetics.Slot.byId(slot) == null) continue;
+            JsonElement v = e.getValue();
+            if (v == null || !v.isJsonPrimitive() || !v.getAsJsonPrimitive().isString()) continue;
+            String hex = v.getAsString().trim();
+            if (hex.length() > 7) continue;
+            Integer argb = Colors.parseHex(hex);
+            if (argb != null) out.put(slot, argb);
+        }
+        return out;
+    }
+
     static java.util.Map<String, String> cosmeticsOf(JsonObject p) {
         JsonObject c = obj(p, "cosmetics");
         if (c == null) return java.util.Map.of();
@@ -304,7 +335,8 @@ public final class BridgeMessages {
             if (u == null || name == null || name.isBlank()) continue;
             String skinUrl = str(p, "skinUrl");
             out.add(new PkPlayer(u, limit(name, 32), role(str(p, "role")), level(p, "level"),
-                    skinUrl != null && skinUrl.length() <= 512 ? skinUrl : null, bool(p, "slim"), cosmeticsOf(p)));
+                    skinUrl != null && skinUrl.length() <= 512 ? skinUrl : null, bool(p, "slim"), cosmeticsOf(p),
+                    shortColor(p, "cosmeticColor"), cosmeticColorsOf(p)));
         }
         return new PkPlayers(str(o, "id"), List.copyOf(out));
     }
@@ -530,6 +562,12 @@ public final class BridgeMessages {
     }
 
     private static Integer color(JsonObject o, String key) { return Colors.parseHex(str(o, key)); }
+
+    /** A #rrggbb colour (≤ 7 chars) as opaque ARGB, or null. */
+    private static Integer shortColor(JsonObject o, String key) {
+        String v = str(o, key);
+        return v == null || v.trim().length() > 7 ? null : Colors.parseHex(v);
+    }
 
     private static String str(JsonObject o, String key) {
         if (o == null || !o.has(key)) return null;

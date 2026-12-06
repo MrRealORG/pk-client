@@ -58,7 +58,9 @@ public final class CosmeticRenderer extends FeatureRenderer<PlayerEntityRenderSt
                     default -> { }
                 }
                 matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
-                draw(c.id(), matrices, vc, light, accent, t);
+                // other players' colours come from cosmetics sync (pk.players); yours from your config
+                int col = slots instanceof CosmeticState.Worn w ? w.color(c.slot().id, 0xFF7C83F7) : accent;
+                draw(c.id(), matrices, vc, light, col, t);
                 matrices.pop();
             }
         } catch (RuntimeException e) {

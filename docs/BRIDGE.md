@@ -11,7 +11,8 @@ Change both together.
 **Protocol version: 2** (minimum accepted: 1). Protocol 2 adds the PK account identity in game
 (`pk.profile`), PK player lookup by Minecraft UUID (`pk.players`) and client settings sync
 (`client.settings`). Protocol 1 clients keep working: they never send the new types and ignore the new
-pushes.
+pushes. **Cosmetics sync** (features `cosmetics`, `cosmetics.set`, `emotes`) only adds message types
+and optional fields, so it needs no version bump (§8).
 
 ## 1. How the game finds the launcher
 
@@ -46,7 +47,9 @@ the `X-PK-Token` header and in its first message.
 | Messages over 1 MiB are refused | Memory safety |
 | **No Microsoft / Minecraft access or refresh tokens ever cross the bridge** | Skin changes happen in the launcher through the official Minecraft Services API |
 | **No PK session token ever crosses the bridge** (protocol 2) | `pk.profile` is rebuilt from known fields only (`sanitize_pk_profile`); `pk.players` keeps public fields only (`sanitize_player`) |
-| `pk.players.lookup`: ≤ 100 UUIDs, answers cached per UUID for 5 min | A busy server's tab list can't hammer the PK backend |
+| `pk.players.lookup`: ≤ 100 UUIDs, answers cached per UUID (PK players 90 s, non-players 5 min) | A busy server's tab list can't hammer the PK backend; changed skins/cosmetics still show within ~1.5 min |
+| Cosmetics: only the 10 built-in ids, each in its own slot; colours `#rrggbb` only (`clean_cosmetics`) | Junk from the game or the backend never reaches another game; no capes |
+| `emote.played` pushes are rebuilt from known fields (`emote_push`); emote ids `[a-z0-9_]{1,40}` | Nothing else rides along |
 | `client.settings` objects ≤ 64 KiB | Memory safety |
 
 ## 3. Message format
@@ -83,6 +86,9 @@ sides**, so either side can be newer. Errors use:
 | `pk.players.lookup` | `id`, `uuids: [..]` (1–100 Minecraft UUIDs, dashed or not; deduped, invalid ones dropped) | `pk.players`, or `error {code:"too_many" \| "bad_uuid" \| "lookup_failed"}` (protocol 2) |
 | `client.settings.get` | — | `client.settings` (when the launcher has published them) (protocol 2) |
 | `client.settings.set` | `settings` (object, ≤ 64 KiB, same shape as below) | none; the launcher window saves them and every other running game gets `client.settings`; not an object → `error {code:"bad_settings"}` (protocol 2) |
+| `cosmetics.set` | `equipped: {slot: id \| null}` (whole set; `builtin:` prefix ok), `color` (`#rrggbb` \| null, default colour), `colors` (`{slot: "#rrggbb"}`, optional) | none; the launcher window saves it to the PK backend with the PK session (`PUT /v1/me/cosmetics`). Any unknown slot/id, an id in the wrong slot or a bad colour → `error {code:"bad_cosmetic"}` (feature `cosmetics.set`) |
+| `cosmetics.equip` | `slot`, `itemId` (`"builtin:<id>"` or null = take off) | none; same as `cosmetics.set` for one slot (the rest of the set is kept); bad slot/id → `error {code:"bad_cosmetic"}` (feature `cosmetics`) |
+| `emote.play` | `emote` (`[a-z0-9_]{1,40}`, `builtin:` prefix ok), `server` (optional, ignored: the launcher uses `game.status`) | none; the launcher relays it to PK players on the same Minecraft server (PK gateway); bad id → `error {code:"bad_emote"}` (feature `emotes`) |
 | `ping` | `id` | `pong` |
 
 ## 5. Launcher → client
@@ -101,7 +107,8 @@ sides**, so either side can be newer. Errors use:
 | `account.switch.result` | `id`, `ok`, `relaunchRequired`, `name`, `message`, `code` (on failure) |
 | `party.state` | `inParty`, `size`, `max`, `members: [{name, host, me, speaking, mic: "on"\|"muted"\|"off", deafened, screen}]`, `you: {inVoice, muted, deafened, mode}`, `chat: [{name, body, ts}]` (last 5), `overlay: {..}` |
 | `pk.profile` / `pk.profile.changed` | see §5.1 (protocol 2) |
-| `pk.players` | `id`, `players: [{uuid, pkUsername, role, level, skinUrl, slim}]`, only the asked UUIDs that are PK players (protocol 2) |
+| `pk.players` | `id`, `players: [{uuid, pkUsername, role, level, skinUrl, slim, cosmetics, cosmeticColor, cosmeticColors}]`, only the asked UUIDs that are PK players (protocol 2; cosmetics fields with feature `cosmetics`, see §5.3) |
+| `emote.played` | `uuid` (dashed), `mcUuid` (same, undashed), `emote`, `ts` (ms): a PK player on the same Minecraft server played an emote; draw it on that player if they are in view, ignore unknown emote ids (feature `emotes`; PK Client v4 `EmoteSync`). Never sent back to the player who played it |
 | `client.settings` | `settings` (see §5.2); sent on `client.settings.get`, on every change in the launcher, and to the other games when one game changes them (protocol 2) |
 | `pong` | `id` |
 | `error` | `id`, `for`, `code`, `message` |
@@ -153,9 +160,33 @@ share one settings object. Either side may change it; the other side applies it 
 - The launcher sends the object on `client.settings.get`, after every change (debounced 250 ms, only
   when it changed) and right after a game connects.
 
+### 5.3 Cosmetics on `pk.players` (feature `cosmetics`)
+
+```json
+{ "uuid": "069a79f444e94726a5befca90e38aaf5", "pkUsername": "XoRX05", "role": "member", "level": 3,
+  "skinUrl": "…", "slim": null,
+  "cosmetics": { "head": "top_hat", "back": "voxel_wings" },
+  "cosmeticColor": "#7c83f7",
+  "cosmeticColors": { "back": "#ff0000" } }
+```
+
+- `cosmetics`: slot → id. Slots `head`, `above`, `neck`, `back`, `aura`, `pet`; ids `top_hat`,
+  `frost_crown`, `cat_ears`, `headphones` (head), `halo` (above), `scarf` (neck), `backpack`,
+  `voxel_wings` (back), `orbit` (aura), `cube_buddy` (pet). Always an object (empty = nothing worn).
+- `cosmeticColor`: the player's default colour (`#rrggbb`) or null (PK indigo `#7c83f7`).
+- `cosmeticColors`: per-slot colours, only for slots that have one; they win over `cosmeticColor`.
+- Visual only, drawn by PK Client for PK Client players; no capes, no hitbox or gameplay change.
+
+**Your own set**: PK Client v3 sends it inside `client.settings` (module `cosmetics`,
+`settings.equipped{slot:id}`, `settings.color`; module off = nothing worn) and, when the launcher
+announces the features, `cosmetics.equip` / `cosmetics.set`. The launcher window keeps the latest set
+and saves it to the PK backend (debounced ~1 s, only when it changed). Other players see it the next
+time their launcher asks about you (≤ 90 s launcher cache + ≤ 20 s backend cache).
+
 `features` in `hello.ok`: `profile`, `skin.get`, `skin.apply`, `account.list`, `account.switch`,
 `theme`, `news`, `quickjoin`, `coins`, `game.status`, `party`, `voice.control`, `party.chat`, and in
-protocol 2 `pk.profile`, `pk.players`, `client.settings`. PK Client hides menu items whose feature is
+protocol 2 `pk.profile`, `pk.players`, `client.settings`, and with cosmetics sync `cosmetics`,
+`cosmetics.set`, `emotes`. PK Client hides menu items whose feature is
 missing (older launcher).
 
 Error codes (`code` → the `message` the launcher sends, shown in game as-is):
@@ -178,6 +209,8 @@ Error codes (`code` → the `message` the launcher sends, shown in game as-is):
 | `bad_settings` (2) | `client.settings.set` without an object ≤ 64 KiB | Those PK Client settings couldn't be saved. |
 | `too_many` (2) | `pk.players.lookup` with over 100 UUIDs | Ask about at most 100 players at a time. |
 | `lookup_failed` (2) | PK backend unreachable / error for `pk.players.lookup` | Couldn't reach PK servers to look up players. Try again soon. |
+| `bad_cosmetic` | `cosmetics.set` / `cosmetics.equip` with an unknown slot/id, an id in the wrong slot or a bad colour | That cosmetic isn't available. |
+| `bad_emote` | `emote.play` without a valid emote id | That emote isn't available. |
 
 ## 6. Flows
 
@@ -225,6 +258,23 @@ Error codes (`code` → the `message` the launcher sends, shown in game as-is):
 2. A change in the in-game PK Menu goes out as `client.settings.set`; the launcher window applies it
    (no echo), saves it, and the bridge forwards `client.settings` to the other running games.
 
+**Cosmetics of other PK players**
+1. Same as "Other PK players in game": `pk.players.lookup` → `pk.players`, whose entries now carry
+   `cosmetics`, `cosmeticColor`, `cosmeticColors` (§5.3) from the PK backend's players lookup.
+2. PK Client draws them only when "Show other players' cosmetics" is on, checks every id against its
+   own catalogue (`Cosmetics.sanitize`) and asks again for players it saw more than ~90 s ago.
+
+**Emotes (live, never stored)**
+1. The launcher window joins a PK gateway room for the Minecraft server the game is on
+   (`game.status` with `screen:"world"` and a multiplayer `server`; menu / Singleplayer = no room).
+   Room = first 32 hex chars of `SHA-256("pk-mc-room:v1:" + host:port)` (host lower-case, default
+   port 25565), so the PK backend never sees the address. The gateway checks that the Minecraft UUID is
+   linked to the PK account.
+2. Game: `emote.play {emote}` → launcher → gateway → every other PK player in the room (max 256;
+   3 burst, 1 per 2 s per player) → their launcher → their game: `emote.played {uuid, mcUuid, emote, ts}`.
+   PK Client v4 ids: `wave`, `dance`, `clap`, `point`, `facepalm`, `sit`, `shrug`, `salute`.
+3. Different addresses for one network (`hypixel.net` vs `mc.hypixel.net`) are different rooms.
+
 **Launcher-window helpers (Tauri commands, not bridge messages)**
 `pk_account_skin` returns the selected Microsoft account's skin PNG (`{png, slim, name, uuid}`),
 fetched by Rust so the window never needs a CORS-enabled skin host. `pk_link_minecraft` is above.
@@ -266,10 +316,10 @@ otherwise. No green dots.
 | Side | Files |
 |---|---|
 | Launcher (Rust) | `packages/app-lib/src/api/pk_bridge/{mod,protocol,server,jar}.rs`, launch hook in `packages/app-lib/src/api/instance/run.rs`, Tauri plugin `apps/app/src/api/pk_bridge.rs` |
-| Launcher (UI) | `apps/pk-launcher-ui/src/features/pk-client.js` (bridge events), `pk-profile-bridge.js` (`pk.profile` publisher + Minecraft link), `client-modules.js` (modules, keybinds, `client.settings` sync), `pkc-page.js` + `pkc-icons.js` + `src/pk-client-v5.css` (PK Client page), `src/pk-client.css`, strip `#instPkClient` in `index.html` |
+| Launcher (UI) | `apps/pk-launcher-ui/src/features/pk-client.js` (bridge events), `pk-cosmetics-sync.js` (your cosmetics → PK backend), `src/party/party.js` (emote rooms on the PK gateway), `pk-profile-bridge.js` (`pk.profile` publisher + Minecraft link), `client-modules.js` (modules, keybinds, `client.settings` sync), `pkc-page.js` + `pkc-icons.js` + `src/pk-client-v5.css` (PK Client page), `src/pk-client.css`, strip `#instPkClient` in `index.html` |
 | PK Client | `src/main/java/gg/pk/client/bridge/{PkBridge,BridgeMessages}.java`, Skins / Accounts pages in `screen/PkMenuScreen.java` |
-| PK backend | `POST /v1/players/lookup` (public PK player data by Minecraft UUID), `POST /v1/me/minecraft` (link, session auth) in pk-backend |
-| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs` (incl. `protocol_two_messages_parse`, `pk_profile_is_sanitized`, `players_answer_keeps_only_public_fields`), `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`, `tests/v5-pk-client-page.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
+| PK backend | `POST /v1/players/lookup` (public PK player data by Minecraft UUID, incl. cosmetics), `PUT/GET /v1/me/cosmetics`, gateway `mc_room` / `emote`, `POST /v1/me/minecraft` (link, session auth) in pk-backend (docs/API.md "Cosmetics & emotes") |
+| Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs` (incl. `protocol_two_messages_parse`, `pk_profile_is_sanitized`, `players_answer_keeps_only_public_fields`, `players_answer_keeps_valid_cosmetics_only`, `cosmetics_messages_parse`), `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`, `tests/v5-pk-client-page.test.js`, `tests/v6-cosmetics-sync.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
 
 ## 10. PK Client v4 messages (2026-12-06, optional features)
 
@@ -278,5 +328,5 @@ Each is sent by the game only when the launcher's `hello.ok` lists the feature. 
 | Feature | Game → launcher | Launcher → game | Launcher work needed |
 |---|---|---|---|
 | `content.install` | `{type:"content.install", id, projectId, kind:"mod"\|"resourcepack"\|"shader", mcVersion, loader?:"fabric"}` | `{type:"content.install.result", id, ok, message, restartRequired}` | Download the Modrinth project's best version for this instance into its folder (same checks as the launcher's own installer) and answer. Without it the game installs directly. |
-| `emotes` | `{type:"emote.play", emote, server?}` | `{type:"emote.played", uuid, emote}` | Relay through pk-backend to PK players on the same server (gateway presence already knows who is where); never echo to the sender. Emote ids: wave, dance, clap, point, facepalm, sit, shrug, salute (the game drops unknown ids). |
+| `emotes` | `{type:"emote.play", emote, server?}` | `{type:"emote.played", uuid, emote}` | **Done** in PK-Launcher `feat/cosmetics-sync` + pk-backend gateway `mc_room`/`emote` (see §4, §5, §6 "Emotes"); never echoed to the sender. Emote ids: wave, dance, clap, point, facepalm, sit, shrug, salute (the game drops unknown ids). |
 | `studio.clip` | `{type:"studio.clip", id, seconds (10..120), server?}` | `{type:"studio.clip.result", id, ok, message, file?}` | Save the last N seconds of the Studio replay buffer; answer ok=false with a plain message when the buffer is off. |
