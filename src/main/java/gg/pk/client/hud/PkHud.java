@@ -65,6 +65,7 @@ public final class PkHud {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.options.hudHidden || mc.getDebugHud().shouldShowDebugHud()) return;
         if (mc.currentScreen instanceof gg.pk.client.screen.HudEditorScreen) return;   // the editor draws its own copy
+        if (gg.pk.client.compat.ReplayCompat.hideOverlays()) return;                     // ReplayMod: keep replays clean
         int sw = ctx.getScaledWindowWidth(), sh = ctx.getScaledWindowHeight();
         if (dirty || sw != placedW || sh != placedH) place(mc, sw, sh);
         var m = ctx.getMatrices();

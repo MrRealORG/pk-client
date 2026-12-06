@@ -1,0 +1,157 @@
+{
+  "targets": {
+    "swap": {}
+  },
+  "passes": [
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main",
+          "bilinear": true
+        }
+      ],
+      "output": "swap",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            0.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            1.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main",
+          "bilinear": true
+        }
+      ],
+      "output": "swap",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            2.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            2.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "minecraft:main",
+          "bilinear": true
+        }
+      ],
+      "output": "swap",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            3.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "program": "pk-client:post/pk_kawase",
+      "inputs": [
+        {
+          "sampler_name": "In",
+          "target": "swap",
+          "bilinear": true
+        }
+      ],
+      "output": "minecraft:main",
+      "uniforms": [
+        {
+          "name": "Offset",
+          "values": [
+            4.0
+          ]
+        },
+        {
+          "name": "Dither",
+          "values": [
+            1.0
+          ]
+        }
+      ]
+    }
+  ]
+}

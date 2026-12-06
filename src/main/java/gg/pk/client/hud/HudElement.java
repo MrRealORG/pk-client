@@ -33,7 +33,13 @@ import java.util.function.Predicate;
  */
 public enum HudElement {
     FPS("fps", "FPS", c -> c.hudFps, (c, v) -> c.hudFps = v) {
-        @Override String[] text(MinecraftClient mc, boolean preview) { return pair("FPS", Integer.toString(mc.getCurrentFps())); }
+        @Override String[] text(MinecraftClient mc, boolean preview) {
+            if (PkConfig.get().hudFpsLow) {
+                int low = gg.pk.client.visual.FrameStats.lowFps(0.01);
+                if (low > 0) return pair("FPS", mc.getCurrentFps() + "  \u00b7  " + low + " low");
+            }
+            return pair("FPS", Integer.toString(mc.getCurrentFps()));
+        }
     },
     CPS("cps", "CPS", c -> c.hudCps, (c, v) -> c.hudCps = v) {
         @Override String[] text(MinecraftClient mc, boolean preview) { return pair("CPS", Cps.left() + " | " + Cps.right()); }
@@ -56,7 +62,7 @@ public enum HudElement {
     DAY("day", "Day counter", c -> c.hudDay, (c, v) -> c.hudDay = v) {
         @Override String[] text(MinecraftClient mc, boolean preview) {
             if (mc.world == null) return null;
-            return pair("Day", Long.toString(mc.world.getTimeOfDay() / 24000L + 1));
+            return pair("Day", Long.toString(gg.pk.client.mods.WorldLook.realTimeOfDay(mc.world) / 24000L + 1));
         }
     },
     BIOME("biome", "Biome", c -> c.hudBiome, (c, v) -> c.hudBiome = v) {
@@ -118,7 +124,7 @@ public enum HudElement {
             if (n[1] > 0) {
                 ctx.drawItem(Snap.TOTEM, x, 1);
                 x += 19;
-                PkFont.draw(ctx, tr, Snap.COUNT_TXT[1], x, 5, n[1] == 1 ? PkTheme.accent() : INK);
+                PkFont.draw(ctx, tr, Snap.COUNT_TXT[1], x, 5, n[1] == 1 ? accent() : INK);
             }
         }
     },
@@ -133,7 +139,7 @@ public enum HudElement {
             ctx.drawItem(Snap.TOTEM, 3, 1);
             int n = gg.pk.client.mods.Totems.count();
             boolean low = n <= PkConfig.get().lowTotemAt;
-            PkFont.draw(ctx, tr, Snap.TOTEM_TXT, 23, 5, low ? PkTheme.accent() : INK);
+            PkFont.draw(ctx, tr, Snap.TOTEM_TXT, 23, 5, low ? accent() : INK);
         }
     },
     TOTEM_POPS("totempops", "Totem pops", c -> c.hudTotemPops && c.totemPops, (c, v) -> c.hudTotemPops = v) {
@@ -152,7 +158,7 @@ public enum HudElement {
             for (int i = 0; i < rows.size(); i++) {
                 int y = 4 + LINE + i * LINE;
                 PkFont.draw(ctx, tr, rows.get(i)[0], PAD, y, INK);
-                PkFont.draw(ctx, tr, rows.get(i)[1], w - PAD - PkFont.width(tr, rows.get(i)[1]), y, 0xFFF5C02E);
+                PkFont.draw(ctx, tr, rows.get(i)[1], w - PAD - PkFont.width(tr, rows.get(i)[1]), y, accent());
             }
         }
     },
@@ -177,7 +183,7 @@ public enum HudElement {
                 if (deg % 45 == 0) {
                     String p = Combat.point(deg);
                     boolean main = deg % 90 == 0;
-                    int col = Colors.withAlpha(deg == 0 ? PkTheme.accent() : (main ? INK : MUTE), a);
+                    int col = Colors.withAlpha(deg == 0 ? accent() : (main ? INK : MUTE), a);
                     if (main) PkFont.drawBold(ctx, tr, p, ix - PkFont.boldWidth(tr, p) / 2, 4, col);
                     else PkFont.draw(ctx, tr, p, ix - PkFont.width(tr, p) / 2, 4, col);
                 } else {
@@ -185,7 +191,7 @@ public enum HudElement {
                 }
             }
             // centre marker and exact degrees
-            ctx.fill(cx - 1, 0, cx + 1, 3, PkTheme.accent());
+            ctx.fill(cx - 1, 0, cx + 1, 3, accent());
             String deg = Snap.degrees(Math.round(heading));
             PkFont.draw(ctx, tr, deg, cx - PkFont.width(tr, deg) / 2, h - 10, MUTE);
         }
@@ -237,7 +243,7 @@ public enum HudElement {
                 ctx.drawSpriteStretched(GUI_TEXTURED, sprite, 4, y + 3, 16, 16);
                 PkFont.draw(ctx, tr, Snap.EFFECT_NAME.get(i), 25, y + 2, INK);
                 boolean ending = !e.isInfinite() && e.getDuration() < 200;
-                PkFont.draw(ctx, tr, Snap.EFFECT_TIME.get(i), 25, y + 11, ending ? PkTheme.accent() : MUTE);
+                PkFont.draw(ctx, tr, Snap.EFFECT_TIME.get(i), 25, y + 11, ending ? accent() : MUTE);
             }
         }
     },
@@ -256,7 +262,7 @@ public enum HudElement {
                 int iy = 1 + i * 18;
                 ctx.drawItem(st, 3, iy + 1);
                 String n = Snap.ARMOR_TXT.get(i);
-                if (n != null) PkFont.draw(ctx, tr, n, 23, iy + 5, Snap.ARMOR_LOW.get(i) ? PkTheme.accent() : INK);
+                if (n != null) PkFont.draw(ctx, tr, n, 23, iy + 5, Snap.ARMOR_LOW.get(i) ? accent() : INK);
             }
         }
     },
@@ -277,13 +283,13 @@ public enum HudElement {
                 var p = m.get(i);
                 int y = 4 + LINE + i * LINE;
                 // speaking = solid square in accent, muted = hollow grey, idle = small grey square
-                int dot = p.speaking() ? PkTheme.accent() : MUTE;
+                int dot = p.speaking() ? accent() : MUTE;
                 if (p.muted()) {
                     ctx.fill(PAD, y + 1, PAD + 6, y + 2, dot); ctx.fill(PAD, y + 5, PAD + 6, y + 6, dot);
                     ctx.fill(PAD, y + 1, PAD + 1, y + 6, dot); ctx.fill(PAD + 5, y + 1, PAD + 6, y + 6, dot);
                 } else ctx.fill(PAD + (p.speaking() ? 0 : 1), y + (p.speaking() ? 1 : 2), PAD + (p.speaking() ? 6 : 5), y + (p.speaking() ? 7 : 6), dot);
                 PkFont.draw(ctx, tr, p.name(), PAD + 10, y, p.speaking() ? INK : MUTE);
-                if (p.host()) ctx.fill(PAD + 10 + PkFont.width(tr, p.name()) + 3, y + 3, PAD + 10 + PkFont.width(tr, p.name()) + 7, y + 7, 0xFFF5C02E);
+                if (p.host()) ctx.fill(PAD + 10 + PkFont.width(tr, p.name()) + 3, y + 3, PAD + 10 + PkFont.width(tr, p.name()) + 7, y + 7, accent());
             }
         }
     },
@@ -419,15 +425,15 @@ public enum HudElement {
     /** Cached values() (values() clones the array every call). */
     public static final HudElement[] VALUES = values();
     /** HUD colours; {@link #applyMode} swaps them for Light mode. */
-    static int INK = 0xFFF3F1EE, MUTE = 0xFFA3A6AD, KEY_DOWN = 0xE6F3F1EE, KEY_DOWN_INK = 0xFF141518, BOX = 0xFF0B0C0E;
+    static int INK = 0xFFF5F5F7, MUTE = 0xFF9A9BA4, KEY_DOWN = 0xEAF5F5F7, KEY_DOWN_INK = 0xFF131418, BOX = 0xFF0B0C0E;
     private static boolean light;
 
     /** Light HUD: pale boxes with dark text. Called every tick (no-op unless it changed). */
     public static void applyMode(boolean l) {
         if (l == light) return;
         light = l;
-        if (l) { INK = 0xFF16171B; MUTE = 0xFF5D5F68; KEY_DOWN = 0xE616171B; KEY_DOWN_INK = 0xFFF3F1EE; BOX = 0xFFF4F2EE; }
-        else { INK = 0xFFF3F1EE; MUTE = 0xFFA3A6AD; KEY_DOWN = 0xE6F3F1EE; KEY_DOWN_INK = 0xFF141518; BOX = 0xFF0B0C0E; }
+        if (l) { INK = 0xFF16171B; MUTE = 0xFF6B6D76; KEY_DOWN = 0xE616171B; KEY_DOWN_INK = 0xFFF5F5F7; BOX = 0xFFF4F2EE; }
+        else { INK = 0xFFF5F5F7; MUTE = 0xFF9A9BA4; KEY_DOWN = 0xEAF5F5F7; KEY_DOWN_INK = 0xFF131418; BOX = 0xFF0B0C0E; }
     }
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -482,18 +488,49 @@ public enum HudElement {
 
     static void box(DrawContext ctx, int w, int h) {
         if (pass == 2) return;
-        if (PkConfig.get().hudBackground) Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(BOX, light ? 0.78f : 0.62f));
+        PkConfig c = PkConfig.get();
+        if (!c.hudBackground) return;
+        if (!premium()) { Round.fill(ctx, 0, 0, w, h, 3, Colors.withAlpha(BOX, light ? 0.78f : 0.62f)); return; }
+        // premium: soft dark card, hairline edge (Apple-style; no glow, no gradients)
+        float a = Math.min(1f, c.hudOpacity / 100f * (light ? 1.12f : 1f));
+        int r = c.hudRadius;
+        Round.fill(ctx, 0, 0, w, h, r, Colors.withAlpha(light ? 0xFFF7F7FA : 0xFF101116, a));
+        if (a > 0.05f) Round.outline(ctx, 0, 0, w, h, r, Colors.withAlpha(light ? 0xFF000000 : 0xFFFFFFFF, 0.08f * Math.min(1f, a * 1.5f)));
+    }
+
+    /** Premium HUD look (the default) or the PK 0.5 classic boxes. */
+    static boolean premium() { return !"classic".equals(PkConfig.get().hudStyle); }
+
+    private static String accentHex;
+    private static int accentArgb;
+
+    /** HUD accent: indigo by default (premium), the PK accent in classic or when the HUD accent is empty. */
+    static int accent() {
+        PkConfig c = PkConfig.get();
+        if (!premium() || c.hudAccent == null || c.hudAccent.isEmpty()) return PkTheme.accent();
+        if (!c.hudAccent.equals(accentHex)) {
+            Integer v = Colors.parseHex(c.hudAccent);
+            accentHex = c.hudAccent;
+            accentArgb = v == null ? 0xFF7C83F7 : v;
+        }
+        return accentArgb;
     }
 
     /** Items whose background is the plain box (everything but keystrokes, which draws its own keys). */
     boolean hasBox() { return this != KEYSTROKES; }
 
-    static int label() { return PkTheme.accent(); }
+    /** Small labels ("FPS", "Ping"): calm grey in premium (the value is the hero), the accent in classic. */
+    static int label() { return premium() ? MUTE : PkTheme.accent(); }
 
-    static int keyBg() { return Colors.withAlpha(BOX, PkConfig.get().hudBackground ? (light ? 0.78f : 0.62f) : 0.3f); }
+    static int keyBg() {
+        PkConfig c = PkConfig.get();
+        if (premium()) return Colors.withAlpha(light ? 0xFFF7F7FA : 0xFF101116, c.hudBackground ? Math.max(0.3f, c.hudOpacity / 100f) : 0.3f);
+        return Colors.withAlpha(BOX, c.hudBackground ? (light ? 0.78f : 0.62f) : 0.3f);
+    }
 
     static void key(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label, String sub, boolean down) {
-        Round.fill(ctx, x, y, w, h, 3, down ? KEY_DOWN : keyBg());
+        int kr = premium() ? Math.max(2, PkConfig.get().hudRadius) : 3;
+        Round.fill(ctx, x, y, w, h, kr, down ? KEY_DOWN : keyBg());
         int col = down ? KEY_DOWN_INK : INK;
         if (sub == null) {
             PkFont.drawBold(ctx, tr, label, x + (w - PkFont.boldWidth(tr, label)) / 2, y + (h - 8) / 2, col);

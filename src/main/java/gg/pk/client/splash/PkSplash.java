@@ -87,9 +87,11 @@ public final class PkSplash {
         int barH = Math.max(2, (maxY - minY) / 3);
         int top = cy - barH / 2;
         int a = Math.round(opacity * 255f) << 24;
-        ctx.fill(minX, top, maxX, top + barH, a | (gg.pk.client.util.Colors.lighten(PkTheme.background(), 30) & 0xFFFFFF));
-        int filled = Math.round(width * progress);
-        if (filled > 0) ctx.fill(minX, top, minX + filled, top + barH, a | (PkTheme.accent() & 0xFFFFFF));
+        // rounded track and fill (pill ends), no gradient
+        float r = barH / 2f;
+        gg.pk.client.ui.Round.fill(ctx, minX, top, width, barH, r, a | (gg.pk.client.util.Colors.lighten(PkTheme.background(), 26) & 0xFFFFFF));
+        float filled = width * progress;
+        if (filled >= 1f) gg.pk.client.ui.Round.fill(ctx, minX, top, Math.max(barH, filled), barH, r, a | (PkTheme.accent() & 0xFFFFFF));
 
         int textH = Math.max(5, maxY - minY - 1);         // about the old bar height
         float scale = textH / (float) LABEL_ROW;

@@ -181,6 +181,63 @@ public final class PkConfig {
     /** Reminder after you pop a totem while more are left in your inventory but your offhand is empty. */
     public boolean offhandReminder = true;
 
+    // ---- Client v3 (2026-12-06). Looks, readouts and comfort only; nothing plays the game for you.
+    /** PK menu blur: own Kawase blur behind PK menus (0 = off, 1..20). Replaces the vanilla box blur in every menu
+     *  when {@link #betterMenuBlur} is on (vanilla's Menu Background Blurriness slider still sets the strength there). */
+    public int menuBlur = 8;
+    public boolean betterMenuBlur = true;
+    /** Motion blur pauses while a menu is open (chat excluded) and restarts clean when you go back to the game. */
+    public boolean motionBlurInMenus = false;
+    /** Motion blur also smears your first-person hand and held item (off: the hand stays sharp). */
+    public boolean motionBlurHand = false;
+    /** ReplayMod: draw the PK HUD over replays too (off: the replay stays clean). */
+    public boolean replayShowHud = false;
+    /** HUD look: "premium" (soft dark cards, hairline border, indigo accent) or "classic" (PK 0.5 boxes). */
+    public String hudStyle = "premium";
+    /** HUD accent as #RRGGBB (labels, live dots). Indigo by default; empty = the PK accent colour. */
+    public String hudAccent = "#7C83F7";
+    /** HUD box opacity in % (premium style). */
+    public int hudOpacity = 70;
+    /** HUD corner radius in px (premium style). */
+    public int hudRadius = 5;
+    /** FPS readout also shows the 1% low. */
+    public boolean hudFpsLow = false;
+    /** Cosmetics: original PK 3D cosmetics (client-side look only). Slot -> cosmetic id ("" = none). */
+    public boolean cosmetics = true;
+    public java.util.Map<String, String> cosmeticSlots = new java.util.HashMap<>();
+    /** Show other PK players' cosmetics (when PK Launcher tells us what they wear). */
+    public boolean cosmeticsOthers = true;
+    /** Hide head cosmetics while a helmet or head item is worn. */
+    public boolean cosmeticsHideWithHelmet = true;
+    /** Cosmetic colour as #RRGGBB. */
+    public String cosmeticColor = "#7C83F7";
+    /** Time changer: client-side time of day (the server's time is untouched). */
+    public boolean timeChanger = false;
+    public int timeOfDay = 6000;   // 0..23999 ticks
+    /** Weather changer: client-side sky. "clear", "rain" or "thunder". */
+    public boolean weatherChanger = false;
+    public String weather = "clear";
+    /** Scoreboard: hide the sidebar, hide the red numbers, scale. */
+    public boolean scoreboardTweaks = false;
+    public boolean scoreboardHide = false;
+    public boolean scoreboardNumbers = false;
+    public int scoreboardScale = 100;   // 50..150 %
+    /** Boss bars: hide them. */
+    public boolean bossBarHide = false;
+    /** Low shield: your raised shield sits lower in first person (look only). */
+    public boolean lowShield = false;
+    public int lowShieldAmount = 30;    // 0..60 %
+    /** Own nametag: see your own name in third person. */
+    public boolean ownNametag = false;
+    /** Longer chat history (vanilla keeps 100 lines). */
+    public boolean chatLongHistory = false;
+    public int chatHistory = 500;      // 100..1000
+    /** FPS Boost: lighter vanilla video settings; the previous values come back when it is turned off. */
+    public boolean fpsBoost = false;
+    public java.util.Map<String, String> fpsBoostSaved = new java.util.HashMap<>();
+    /** Zoom: press once to zoom, press again to stop (instead of holding). */
+    public boolean zoomToggle = false;
+
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
 
@@ -263,6 +320,25 @@ public final class PkConfig {
         if (autoGGText.isEmpty() || autoGGText.startsWith("/")) autoGGText = "gg";   // never a command
         if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";
         if (customBackground == null || (!customBackground.isEmpty() && gg.pk.client.util.Colors.parseHex(customBackground) == null)) customBackground = "";
+        // v3
+        menuBlur = clamp(menuBlur, 0, 20);
+        if (!"classic".equals(hudStyle)) hudStyle = "premium";
+        if (hudAccent == null || (!hudAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(hudAccent) == null)) hudAccent = "#7C83F7";
+        hudOpacity = clamp(hudOpacity, 0, 100);
+        hudRadius = clamp(hudRadius, 0, 8);
+        java.util.Map<String, String> slots = new java.util.HashMap<>();
+        if (cosmeticSlots != null) for (var e : cosmeticSlots.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) continue;
+            if (gg.pk.client.cosmetics.Cosmetics.validEquip(e.getKey(), e.getValue())) slots.put(e.getKey(), e.getValue());
+        }
+        cosmeticSlots = slots;
+        if (cosmeticColor == null || gg.pk.client.util.Colors.parseHex(cosmeticColor) == null) cosmeticColor = "#7C83F7";
+        timeOfDay = clamp(timeOfDay, 0, 23999);
+        if (!"rain".equals(weather) && !"thunder".equals(weather)) weather = "clear";
+        scoreboardScale = clamp(scoreboardScale, 50, 150);
+        lowShieldAmount = clamp(lowShieldAmount, 0, 60);
+        chatHistory = clamp(chatHistory, 100, 1000);
+        if (fpsBoostSaved == null) fpsBoostSaved = new java.util.HashMap<>();
     }
 
     public static synchronized void save() {

@@ -173,11 +173,11 @@ public class ThemeStoreScreen extends Screen {
         if (client.world == null) {
             if (preview == Theme.WORLD) {
                 renderPanoramaBackground(ctx, delta);
-                applyBlur();
+                gg.pk.client.visual.PkBlur.behindMenu(ctx);
                 ctx.fill(0, 0, width, height, Colors.withAlpha(PkTheme.background(), 0.55f));
             } else ThemeBackground.render(ctx, preview, 0, 0, width, height, ThemeBackground.time());
         } else {
-            applyBlur();
+            gg.pk.client.visual.PkBlur.behindMenu(ctx);
             ctx.fill(0, 0, width, height, Colors.withAlpha(0xFF000000, 0.35f * p));
         }
         TextRenderer tr = textRenderer;

@@ -21,7 +21,8 @@ import java.util.function.IntSupplier;
 public final class ModuleRegistry {
     public enum Category {
         ALL("All", "grid"), HUD("HUD", "hud"), COMBAT("Combat", "reach"), VISUAL("Visual", "freelook"),
-        WORLD("World", "world"), UTILITY("Utility", "gear"), SOCIAL("Social", "party");
+        WORLD("World", "world"), UTILITY("Utility", "gear"), SOCIAL("Social", "party"),
+        COSMETICS("Cosmetics", "star");
         public final String title, icon;
         Category(String title, String icon) { this.title = title; this.icon = icon; }
     }

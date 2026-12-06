@@ -1297,7 +1297,7 @@ public class PkMenuScreen extends Screen {
         float p = Ease.progress(openedAt, 200);
         if (client.world == null && ThemeBackground.current() == ThemeBackground.Theme.WORLD) {
             this.renderPanoramaBackground(ctx, delta);
-            this.applyBlur();
+            gg.pk.client.visual.PkBlur.behindMenu(ctx);
             ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(PkTheme.background(), 0.55f));
         } else if (client.world == null) ThemeBackground.render(ctx, ThemeBackground.current(), 0, 0, this.width, this.height, ThemeBackground.time());
         else ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF000000, 0.55f * p));

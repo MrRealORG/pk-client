@@ -127,7 +127,7 @@ public final class PkClient implements ClientModInitializer {
 
         // PK Menu button in the pause menu (top-left corner, clear of vanilla buttons)
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
-            if (screen instanceof GameMenuScreen menu && menu.shouldShowMenu()) {
+            if (screen instanceof GameMenuScreen menu && menu.shouldShowMenu() && !gg.pk.client.compat.ReplayCompat.inReplay()) {
                 Screens.getButtons(screen).add(new PkButton(4, 4, 64, 16, "PK Menu", PkButton.Style.PRIMARY,
                         () -> client.setScreen(new gg.pk.client.menu.PkMenuOverlay(screen))).icon(gg.pk.client.ui.Icons.SETTINGS));
             }
@@ -143,7 +143,7 @@ public final class PkClient implements ClientModInitializer {
             public Identifier getFabricId() { return Identifier.of(MOD_ID, "reload"); }
 
             @Override
-            public void reload(ResourceManager manager) { ColorFilterRenderer.resetFailure(); gg.pk.client.visual.MotionBlur.resetFailure(); }
+            public void reload(ResourceManager manager) { ColorFilterRenderer.resetFailure(); gg.pk.client.visual.MotionBlur.resetFailure(); gg.pk.client.visual.PkBlur.resetFailure(); }
         });
 
         bridge = new PkBridge(MinecraftClient.getInstance()::execute, new PkBridge.Listener() {
@@ -237,6 +237,12 @@ public final class PkClient implements ClientModInitializer {
             public void onClientSettings(com.google.gson.JsonObject settings) { gg.pk.client.pk.PkSocial.onClientSettings(settings); bridgeRevision++; }
         }, version(), mcVersion());
         gg.pk.client.pk.PkSocial.init(bridge);
+        gg.pk.client.cosmetics.CosmeticState.init();
+        // PK cosmetics: one feature layer on every player renderer (look only, see cosmetics/CosmeticRenderer)
+        net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
+            if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr)
+                helper.register(new gg.pk.client.cosmetics.CosmeticRenderer(pr));
+        });
         bridge.start();
         gg.pk.client.install.Discover.init(version());
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { PkConfig.flush(true); bridge.close(); });

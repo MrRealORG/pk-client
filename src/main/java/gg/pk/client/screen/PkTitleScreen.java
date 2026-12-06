@@ -194,7 +194,26 @@ public class PkTitleScreen extends Screen {
         ix -= s + 4;
         addDrawableChild(new GlassButton(ix, 7, s, s, "Mods",
                 () -> client.setScreen(new gg.pk.client.menu.PkMenuOverlay(this))).icon(Icons.MODS).iconOnly());
+        if (gg.pk.client.compat.ReplayCompat.loaded()) {
+            // ReplayMod adds "Replay Viewer" to the vanilla title screen, which the PK lobby replaces: offer it here.
+            ix -= s + 4;
+            addDrawableChild(new GlassButton(ix, 7, s, s, "Replay Viewer", () -> {
+                if (!gg.pk.client.compat.ReplayCompat.openReplayViewer()) {
+                    classicOnce = true;
+                    client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+                }
+            }).icon(Icons.REPLAY).iconOnly());
+        }
         coinsRight = ix - 6;
+    }
+
+    private static boolean classicOnce;
+
+    /** True once after the Replay Viewer fallback asked for the vanilla title screen (where ReplayMod's button is). */
+    public static boolean consumeClassicOnce() {
+        boolean v = classicOnce;
+        classicOnce = false;
+        return v;
     }
 
     private int coinsRight;
@@ -296,7 +315,7 @@ public class PkTitleScreen extends Screen {
         ThemeBackground.Theme theme = ThemeBackground.current();
         if (theme == ThemeBackground.Theme.WORLD) {
             this.renderPanoramaBackground(ctx, delta);   // the slowly turning Minecraft world
-            this.applyBlur();
+            gg.pk.client.visual.PkBlur.behindMenu(ctx);
             ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF0B0C0E, 0.38f));
         } else {
             ThemeBackground.render(ctx, theme, 0, 0, this.width, this.height, ThemeBackground.time());

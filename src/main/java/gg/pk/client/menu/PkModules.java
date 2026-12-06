@@ -161,8 +161,15 @@ public final class PkModules {
         // ---- Visual
         r.add(m("motionblur", "Motion Blur", "Smooth trails when you turn", Category.VISUAL, "motionblur", "blur smooth trail cinematic",
                 () -> c().motionBlur, v -> { c().motionBlur = v; gg.pk.client.visual.MotionBlur.resetFailure(); },
-                List.of(sl("Strength", 10, 90, 5, "%", () -> c().motionBlurStrength, v -> c().motionBlurStrength = v)), null,
-                "Off while Reduce motion is on"));
+                List.of(sl("Strength", 10, 90, 5, "%", () -> c().motionBlurStrength, v -> c().motionBlurStrength = v),
+                        tog("Keep blurring in menus", () -> c().motionBlurInMenus, v -> c().motionBlurInMenus = v),
+                        tog("Blur your hand too", () -> c().motionBlurHand, v -> c().motionBlurHand = v)), null,
+                "Off with Reduce motion and in replays; HUD and hotbar stay sharp"));
+        r.add(m("menublur", "Menu Blur", "Soft, clean blur behind menus", Category.VISUAL, "filter", "blur background menu kawase gaussian glass",
+                () -> c().menuBlur > 0, v -> { c().menuBlur = v ? (c().menuBlur > 0 ? c().menuBlur : 8) : 0; gg.pk.client.visual.PkBlur.resetFailure(); },
+                List.of(sl("Strength", 1, 20, 1, "", () -> Math.max(1, c().menuBlur), v -> c().menuBlur = v),
+                        tog("Use it in every menu", () -> c().betterMenuBlur, v -> c().betterMenuBlur = v)), null,
+                "Vanilla menus follow Options > Accessibility > Menu Background Blurriness"));
         r.add(m("particles", "Particle Limit", "Skip far-away particles for more FPS", Category.VISUAL, "particles", "performance fps particles cull",
                 () -> c().particleLimit, v -> c().particleLimit = v,
                 List.of(sl("Distance", 4, 64, 4, " blocks", () -> c().particleDistance, v -> c().particleDistance = v)), null, null));
@@ -215,7 +222,39 @@ public final class PkModules {
                     gg.pk.client.visual.ColorFilterRenderer.resetFailure();
                 })), null, null));
 
+        r.add(m("hudstyle", "HUD Style", "Premium cards, accent, opacity, corners", Category.HUD, "hud", "look style theme accent indigo opacity rounded premium classic",
+                () -> "premium".equals(c().hudStyle), v -> c().hudStyle = v ? "premium" : "classic",
+                List.of(choice("Style", List.of("premium", "classic"), List.of("Premium", "Classic"), () -> c().hudStyle, v -> c().hudStyle = v),
+                        choice("Accent", HUD_ACCENTS, HUD_ACCENT_NAMES, () -> c().hudAccent.toUpperCase(java.util.Locale.ROOT), v -> c().hudAccent = v),
+                        sl("Opacity", 0, 100, 5, "%", () -> c().hudOpacity, v -> c().hudOpacity = v),
+                        sl("Corners", 0, 8, 1, "px", () -> c().hudRadius, v -> c().hudRadius = v),
+                        sl("HUD size", 50, 150, 10, "%", () -> c().hudScale, v -> c().hudScale = v),
+                        tog("FPS shows 1% low", () -> c().hudFpsLow, v -> c().hudFpsLow = v),
+                        tog("Show HUD in replays (ReplayMod)", () -> c().replayShowHud, v -> c().replayShowHud = v)),
+                HUD_EDITOR, null));
+        r.add(m("fpsboost", "FPS Boost", "Lighter video settings in one switch", Category.VISUAL, "fps", "performance frames clouds shadows particles lag",
+                () -> c().fpsBoost, gg.pk.client.mods.FpsBoost::set, List.of(), null,
+                "Turns off clouds and entity shadows, fewer particles; your old settings come back when off"));
+        r.add(m("lowshield", "Low Shield", "Your shield sits lower on screen", Category.VISUAL, "armor", "shield block first person",
+                () -> c().lowShield, v -> c().lowShield = v,
+                List.of(sl("How low", 0, 60, 5, "%", () -> c().lowShieldAmount, v -> c().lowShieldAmount = v)), null, null));
+        r.add(m("scoreboard", "Scoreboard", "Hide, shrink or drop the red numbers", Category.HUD, "grid", "sidebar score numbers hide scale",
+                () -> c().scoreboardTweaks, v -> c().scoreboardTweaks = v,
+                List.of(tog("Hide the scoreboard", () -> c().scoreboardHide, v -> c().scoreboardHide = v),
+                        tog("Show red numbers", () -> c().scoreboardNumbers, v -> c().scoreboardNumbers = v),
+                        sl("Size", 50, 150, 10, "%", () -> c().scoreboardScale, v -> c().scoreboardScale = v)), null, null));
+        r.add(m("bossbar", "Hide Boss Bars", "Clears the bars at the top", Category.HUD, "hud", "boss bar wither dragon top",
+                () -> c().bossBarHide, v -> c().bossBarHide = v, List.of(), null, null));
+
         // ---- World
+        r.add(m("timechanger", "Time Changer", "Pick your own time of day", Category.WORLD, "day", "time day night sun moon sky",
+                () -> c().timeChanger, v -> c().timeChanger = v,
+                List.of(sl("Time", 0, 23000, 1000, " ticks", () -> c().timeOfDay, v -> c().timeOfDay = v)), null,
+                "Only your sky changes; the server's time stays the same"));
+        r.add(m("weatherchanger", "Weather Changer", "Clear skies, rain or thunder for you", Category.WORLD, "clearwater", "rain snow thunder sky clear",
+                () -> c().weatherChanger, v -> c().weatherChanger = v,
+                List.of(choice("Weather", List.of("clear", "rain", "thunder"), List.of("Clear", "Rain", "Thunder"), () -> c().weather, v -> c().weather = v)), null,
+                "Only what you see changes"));
         r.add(m("waypoints", "Waypoints", "Beams and markers for your places", Category.WORLD, "waypoints", "markers beacon home",
                 () -> c().waypoints, v -> c().waypoints = v,
                 List.of(tog("Beams", () -> c().waypointBeams, v -> c().waypointBeams = v),
@@ -236,7 +275,8 @@ public final class PkModules {
                         tog("Smooth zoom", () -> c().zoomSmooth, v -> c().zoomSmooth = v),
                         tog("Scroll to adjust", () -> c().zoomScroll, v -> c().zoomScroll = v),
                         tog("Calmer mouse while zoomed", () -> c().zoomSensitivity, v -> c().zoomSensitivity = v),
-                        tog("Cinematic camera while zoomed", () -> c().zoomCinematic, v -> c().zoomCinematic = v)), null, null));
+                        tog("Cinematic camera while zoomed", () -> c().zoomCinematic, v -> c().zoomCinematic = v),
+                        tog("Press to toggle (no holding)", () -> c().zoomToggle, v -> c().zoomToggle = v)), null, null));
         r.add(m("freelook", "Freelook", "Hold Left Alt to look around", Category.UTILITY, "freelook", "perspective camera 360",
                 () -> c().freelook, v -> c().freelook = v,
                 List.of(tog("Allow on servers", () -> c().freelookServers, v -> c().freelookServers = v)), null,
@@ -266,6 +306,11 @@ public final class PkModules {
                         tog("Click a line to copy", () -> c().chatCopy, v -> c().chatCopy = v),
                         tog("Highlight my name", () -> c().chatMention, v -> c().chatMention = v)),
                 open(gg.pk.client.screen.ChatTweaksScreen::new), null));
+        r.add(m("chathistory", "Long Chat History", "Keep up to 1000 chat lines", Category.SOCIAL, "chat", "chat scroll lines history",
+                () -> c().chatLongHistory, v -> c().chatLongHistory = v,
+                List.of(sl("Lines", 100, 1000, 100, "", () -> c().chatHistory, v -> c().chatHistory = v)), null, null));
+        r.add(m("ownnametag", "Own Nametag", "See your name in third person", Category.SOCIAL, "party", "name tag f5 self",
+                () -> c().ownNametag, v -> c().ownNametag = v, List.of(), null, null));
         r.add(m("autogg", "Auto GG", "Says gg when your game ends", Category.SOCIAL, "autogg", "good game",
                 () -> c().autoGG, v -> c().autoGG = v,
                 List.of(choice("Message", List.of("gg", "GG", "gg wp", "good game"), List.of("gg", "GG", "gg wp", "good game"),
@@ -278,8 +323,28 @@ public final class PkModules {
                 }, "Needs PK Launcher for PK skins; vanilla skin otherwise"));
         r.add(m("party", "Party HUD", "Your PK Party and who is talking", Category.SOCIAL, "party", "friends voice",
                 () -> c().hudParty, v -> c().hudParty = v, hudBox(), HUD_EDITOR, "Needs PK Launcher"));
+        // ---- Cosmetics: PK's own 3D pieces, look only, visible to PK Client players. No capes.
+        r.add(m("cosmetics", "Cosmetics", "Show cosmetics, others', colour", Category.COSMETICS, "star", "cosmetic wardrobe hat wings pet halo",
+                () -> c().cosmetics, v -> { c().cosmetics = v; gg.pk.client.cosmetics.CosmeticState.publish(); },
+                List.of(tog("Show other players' cosmetics", () -> c().cosmeticsOthers, v -> { c().cosmeticsOthers = v; gg.pk.client.cosmetics.CosmeticState.publish(); }),
+                        tog("Hide head items under a helmet", () -> c().cosmeticsHideWithHelmet, v -> c().cosmeticsHideWithHelmet = v),
+                        choice("Colour", HUD_ACCENTS, HUD_ACCENT_NAMES, () -> c().cosmeticColor.toUpperCase(java.util.Locale.ROOT),
+                                v -> { c().cosmeticColor = v; gg.pk.client.cosmetics.CosmeticState.publish(); })), null,
+                "Others see them only with PK Client"));
+        for (gg.pk.client.cosmetics.Cosmetics.Cosmetic cos : gg.pk.client.cosmetics.Cosmetics.all()) {
+            String id = cos.id();
+            r.add(new Module("cos_" + id, cos.name(), cos.about() + " (" + cos.slot().label + ")", Category.COSMETICS, cos.icon(),
+                    "cosmetic " + cos.slot().label.toLowerCase(java.util.Locale.ROOT),
+                    () -> c().cosmetics && gg.pk.client.cosmetics.Cosmetics.worn(c().cosmeticSlots, id),
+                    v -> gg.pk.client.cosmetics.CosmeticState.set(id, v),
+                    List.of(), null, "One per slot: " + cos.slot().label));
+        }
         return r;
     }
+
+    /** HUD / cosmetic accents. Indigo first; no gold. */
+    private static final List<String> HUD_ACCENTS = List.of("#7C83F7", "#A5ABFF", "#F3F1EE", "#35C3F3", "#2FA35A", "#F2333F", "#FF5FA2");
+    private static final List<String> HUD_ACCENT_NAMES = List.of("Indigo", "Soft indigo", "White", "Sky", "Emerald", "PK red", "Rose");
 
     private static List<String> presetIds() {
         List<String> l = new ArrayList<>();

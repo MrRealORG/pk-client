@@ -346,4 +346,10 @@ public final class PkSocial {
     }
 
     static PkLookup lookup() { return lookup; }
+
+    /** What the launcher said another PK player wears (raw, unsanitised), or null when unknown. */
+    public static BridgeMessages.PkPlayer pkPlayer(UUID uuid) { return lookup == null || uuid == null ? null : lookup.get(uuid); }
+
+    /** Bridge for cosmetics sync (may be null / offline). */
+    public static PkBridge bridge() { return bridge; }
 }
