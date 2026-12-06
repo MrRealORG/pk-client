@@ -28,6 +28,33 @@ public final class CosmeticState {
     private static Map<String, String> selfCache = Map.of();
     private static String selfKey = "";
     private static final Map<BridgeMessages.PkPlayer, Map<String, String>> OTHERS = new IdentityHashMap<>();
+
+    /**
+     * Another player's worn set plus their colours (cosmetics sync, pk.players {@code cosmeticColor} /
+     * {@code cosmeticColors}). A read-only slot -> id map, so the render state keeps its plain Map type.
+     */
+    public static final class Worn extends java.util.AbstractMap<String, String> {
+        private final Map<String, String> slots;
+        private final Integer color;
+        private final Map<String, Integer> colors;
+
+        public Worn(Map<String, String> slots, Integer color, Map<String, Integer> colors) {
+            this.slots = slots == null ? Map.of() : slots;
+            this.color = color;
+            this.colors = colors == null ? Map.of() : colors;
+        }
+
+        @Override public java.util.Set<Entry<String, String>> entrySet() { return slots.entrySet(); }
+        @Override public String get(Object key) { return slots.get(key); }
+        @Override public int size() { return slots.size(); }
+
+        /** Opaque ARGB colour for this slot: per-slot colour, else the player's colour, else {@code fallback}. */
+        public int color(String slot, int fallback) {
+            Integer c = colors.get(slot);
+            if (c == null) c = color;
+            return c == null ? fallback : (0xFF000000 | c);
+        }
+    }
     private static boolean applierAdded;
 
     /** Cosmetics to draw on {@code player} this frame. Never null; never allocates in the steady state. */
@@ -44,7 +71,7 @@ public final class CosmeticState {
         Map<String, String> m = OTHERS.get(p);
         if (m == null) {
             if (OTHERS.size() > 256) OTHERS.clear();
-            m = Cosmetics.sanitize(p.cosmetics());
+            m = new Worn(Cosmetics.sanitize(p.cosmetics()), p.cosmeticColor(), p.cosmeticColors());
             OTHERS.put(p, m);
         }
         return m;

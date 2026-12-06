@@ -21,6 +21,8 @@ import java.util.UUID;
 public final class PkLookup {
     public static final long BATCH_INTERVAL_MS = 5_000;
     public static final long TTL_MS = 10 * 60_000;
+    /** PK players are asked again sooner so a changed PK skin or cosmetic shows up within a few minutes. */
+    public static final long HIT_TTL_MS = 2 * 60_000;
     /** After lookup_failed (PK backend down) wait this long before asking again. */
     public static final long FAIL_RETRY_MS = 30_000;
     /** An answer that never comes frees its UUIDs after this. */
@@ -65,7 +67,7 @@ public final class PkLookup {
     public void want(UUID uuid, long now) {
         if (uuid == null) return;
         Entry e = cache.get(uuid);
-        if (e != null && now - e.at < TTL_MS) return;
+        if (e != null && now - e.at < (e.player != null ? HIT_TTL_MS : TTL_MS)) return;
         if (inflightUuids.contains(uuid)) return;
         wanted.add(uuid);
     }
