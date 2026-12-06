@@ -16,7 +16,7 @@ public final class Streamer {
     /** Alias shown instead of your name: printable, 1..16 chars, "You" when empty. */
     public static String cleanAlias(String a) {
         if (a == null) return "You";
-        String s = a.replaceAll("[\\p{Cntrl}\u00a7]", "").trim();
+        String s = a.replaceAll("\u00a7.?", "").replaceAll("[\\p{Cntrl}]", "").trim();
         if (s.length() > 16) s = s.substring(0, 16).trim();
         return s.isEmpty() ? "You" : s;
     }

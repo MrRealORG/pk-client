@@ -79,7 +79,7 @@ public final class Presets {
     /** Preset names: printable, 1..24 chars, trimmed; null when nothing is left. */
     public static String cleanName(String name) {
         if (name == null) return null;
-        String s = name.replaceAll("[\\p{Cntrl}\u00a7]", "").trim().replaceAll("\\s+", " ");
+        String s = name.replaceAll("\u00a7.?", "").replaceAll("[\\p{Cntrl}]", "").trim().replaceAll("\\s+", " ");
         if (s.length() > 24) s = s.substring(0, 24).trim();
         return s.isEmpty() ? null : s;
     }
