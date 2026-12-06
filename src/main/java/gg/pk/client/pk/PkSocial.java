@@ -152,6 +152,20 @@ public final class PkSocial {
         revision++;
     }
 
+    /**
+     * Refresh PK skins: drop every PK skin and failed download, forget looked-up players, and ask the launcher for
+     * the profile again, so wrong, stale or missing skins are fetched fresh. Game thread.
+     */
+    public static void refreshSkins() {
+        PkSkins.refreshAll();
+        lastProfileSkin = null;
+        if (lookup != null) lookup.clear();
+        gg.pk.client.ui.SkinView.refreshAccountSkin();
+        if (profile != null && profile.signedIn()) onPkProfile(profile);
+        if (bridge != null && bridge.isConnected()) bridge.requestProfile();
+        revision++;
+    }
+
     /** skin.changed / skin from the launcher: your own in-world model updates right away. */
     public static void onSkinChanged(BridgeMessages.Skin skin) {
         if (skin != null && selfUuid != null) PkSkins.setFromPng(selfUuid, skin.png(), skin.slim());
@@ -332,4 +346,10 @@ public final class PkSocial {
     }
 
     static PkLookup lookup() { return lookup; }
+
+    /** What the launcher said another PK player wears (raw, unsanitised), or null when unknown. */
+    public static BridgeMessages.PkPlayer pkPlayer(UUID uuid) { return lookup == null || uuid == null ? null : lookup.get(uuid); }
+
+    /** Bridge for cosmetics sync (may be null / offline). */
+    public static PkBridge bridge() { return bridge; }
 }

@@ -28,7 +28,6 @@ public final class PkConfig {
     public boolean reduceMotion = false;
     public boolean syncThemeWithLauncher = true;
     public boolean uiSounds = true;
-    /** Custom accent as #RRGGBB, or empty to use PK red / the launcher theme. */
     /** Moving, blurred Minecraft world behind the lobby and PK Menu (off = solid graphite). */
     public boolean worldBackground = true;
     /** Animated pixel theme behind PK menus (see ThemeBackground.Theme ids). */
@@ -95,7 +94,8 @@ public final class PkConfig {
     public boolean zoom = true;
     public boolean zoomScroll = true;
     public boolean freelook = true;
-    public boolean freelookServers = true;
+    /** Freelook on multiplayer servers: off by default (some servers dislike it), the player may turn it on. */
+    public boolean freelookServers = false;
     public boolean fullbright = false;
     // Waypoints
     public boolean screenshotGallery = true;
@@ -114,6 +114,129 @@ public final class PkConfig {
     public boolean chatMention = true;
     /** HUD size in percent of the GUI scale. */
     public int hudScale = 100;
+
+    // ---- PK Menu v2 (feat/menu-v2)
+    /** Module ids pinned to the favourites row of the PK Menu, in order. */
+    public java.util.List<String> favourites = new java.util.ArrayList<>(java.util.List.of("fps", "keystrokes", "crosshair", "zoom"));
+    /** The first-launch playstyle picker has been answered (or skipped). */
+    public boolean firstLaunchDone = false;
+    /** Last playstyle preset applied: pvp, survival, builder, performance, or empty. */
+    public String playstyle = "";
+    /** Last HUD layout preset applied in the HUD editor (pvp, survival, minimal, streamer) or empty. */
+    public String hudPreset = "";
+    /** HUD editor: snap dragged items to a grid. */
+    public boolean hudGrid = true;
+    public int hudGridSize = 4;
+    /** Party HUD element (members + who is speaking), fed by the launcher bridge. */
+    public boolean hudParty = true;
+    /** Coordinates box also shows the biome line. */
+    public boolean coordsBiome = true;
+    /** Crosshair opens up while you move and right after you attack. */
+    public boolean crosshairDynamic = false;
+    /** Low fire: the first-person fire overlay sits lower. */
+    public boolean lowFire = false;
+    public int lowFireAmount = 40;   // % pushed down
+    /** Clear water: longer view distance under water, no underwater texture overlay. */
+    public boolean clearWater = false;
+    /** Item physics: dropped items lie flat and stop spinning (look only). */
+    public boolean itemPhysics = false;
+    /** Auto GG: says your message once when a game you are in ends (servers only, rate limited). */
+    public boolean autoGG = false;
+    public String autoGGText = "gg";
+
+    // ---- Client polish round (2026-12-05). Every item is a look or a readout; nothing plays the game for you.
+    /** Motion blur: blends the last frames into the world image (world only, HUD stays sharp). Off by default. */
+    public boolean motionBlur = false;
+    public int motionBlurStrength = 40;   // 10..90 %
+    /** Zoom: how far the zoom key zooms in (x2..x10), smooth easing, cinematic camera and calmer mouse while zoomed. */
+    public int zoomLevel = 4;
+    public boolean zoomSmooth = true;
+    public boolean zoomCinematic = false;
+    public boolean zoomSensitivity = true;
+    /** Particle limit: particles further than this from the camera are not spawned (saves frames in big fights). */
+    public boolean particleLimit = false;
+    public int particleDistance = 24;     // 4..64 blocks
+    /** Totem pop counter: counts totems other players (and you) pop, on nametags, in chat and in a HUD box. */
+    public boolean totemPops = false;
+    public boolean totemPopNametags = true;
+    public boolean totemPopChat = true;
+    public boolean hudTotemPops = false;
+    /** Totem count HUD box (totem icon + how many you carry). */
+    public boolean hudTotems = false;
+    /** Low totem warning: a red banner (and a sound) when your totems drop to this many or fewer. */
+    public boolean lowTotemWarning = false;
+    public int lowTotemAt = 1;            // 0..5
+    public boolean lowTotemSound = true;
+    /** Smooth inventory: container screens pop in and shrink away (off with Reduce motion). */
+    public boolean inventoryAnim = true;
+    /** Inventory tint: a colour wash over the inventory panel. Colour empty = the accent colour. */
+    public boolean inventoryTint = false;
+    public String inventoryColor = "";
+    public int inventoryTintStrength = 25;   // 5..60 %
+    /** Light mode for the PK Menu (and the HUD when lightHud). */
+    public boolean lightMode = false;
+    public boolean lightHud = true;
+    /** Last accent preset picked in PK Colours (pk, ocean, emerald, sunset, violet, rose, gold, mono) or empty. */
+    public String accentPreset = "";
+    /** Reminder after you pop a totem while more are left in your inventory but your offhand is empty. */
+    public boolean offhandReminder = true;
+
+    // ---- Client v3 (2026-12-06). Looks, readouts and comfort only; nothing plays the game for you.
+    /** PK menu blur: own Kawase blur behind PK menus (0 = off, 1..20). Replaces the vanilla box blur in every menu
+     *  when {@link #betterMenuBlur} is on (vanilla's Menu Background Blurriness slider still sets the strength there). */
+    public int menuBlur = 8;
+    public boolean betterMenuBlur = true;
+    /** Motion blur pauses while a menu is open (chat excluded) and restarts clean when you go back to the game. */
+    public boolean motionBlurInMenus = false;
+    /** Motion blur also smears your first-person hand and held item (off: the hand stays sharp). */
+    public boolean motionBlurHand = false;
+    /** ReplayMod: draw the PK HUD over replays too (off: the replay stays clean). */
+    public boolean replayShowHud = false;
+    /** HUD look: "premium" (soft dark cards, hairline border, indigo accent) or "classic" (PK 0.5 boxes). */
+    public String hudStyle = "premium";
+    /** HUD accent as #RRGGBB (labels, live dots). Indigo by default; empty = the PK accent colour. */
+    public String hudAccent = "#7C83F7";
+    /** HUD box opacity in % (premium style). */
+    public int hudOpacity = 70;
+    /** HUD corner radius in px (premium style). */
+    public int hudRadius = 5;
+    /** FPS readout also shows the 1% low. */
+    public boolean hudFpsLow = false;
+    /** Cosmetics: original PK 3D cosmetics (client-side look only). Slot -> cosmetic id ("" = none). */
+    public boolean cosmetics = true;
+    public java.util.Map<String, String> cosmeticSlots = new java.util.HashMap<>();
+    /** Show other PK players' cosmetics (when PK Launcher tells us what they wear). */
+    public boolean cosmeticsOthers = true;
+    /** Hide head cosmetics while a helmet or head item is worn. */
+    public boolean cosmeticsHideWithHelmet = true;
+    /** Cosmetic colour as #RRGGBB. */
+    public String cosmeticColor = "#7C83F7";
+    /** Time changer: client-side time of day (the server's time is untouched). */
+    public boolean timeChanger = false;
+    public int timeOfDay = 6000;   // 0..23999 ticks
+    /** Weather changer: client-side sky. "clear", "rain" or "thunder". */
+    public boolean weatherChanger = false;
+    public String weather = "clear";
+    /** Scoreboard: hide the sidebar, hide the red numbers, scale. */
+    public boolean scoreboardTweaks = false;
+    public boolean scoreboardHide = false;
+    public boolean scoreboardNumbers = false;
+    public int scoreboardScale = 100;   // 50..150 %
+    /** Boss bars: hide them. */
+    public boolean bossBarHide = false;
+    /** Low shield: your raised shield sits lower in first person (look only). */
+    public boolean lowShield = false;
+    public int lowShieldAmount = 30;    // 0..60 %
+    /** Own nametag: see your own name in third person. */
+    public boolean ownNametag = false;
+    /** Longer chat history (vanilla keeps 100 lines). */
+    public boolean chatLongHistory = false;
+    public int chatHistory = 500;      // 100..1000
+    /** FPS Boost: lighter vanilla video settings; the previous values come back when it is turned off. */
+    public boolean fpsBoost = false;
+    public java.util.Map<String, String> fpsBoostSaved = new java.util.HashMap<>();
+    /** Zoom: press once to zoom, press again to stop (instead of holding). */
+    public boolean zoomToggle = false;
 
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
@@ -177,29 +300,88 @@ public final class PkConfig {
         if (gg.pk.client.util.Colors.parseHex(hitColor) == null) hitColor = "#F2333F";
         filterContrast = clamp(filterContrast, 50, 150);
         filterBrightness = clamp(filterBrightness, 50, 150);
+        if (favourites == null) favourites = new java.util.ArrayList<>();
+        favourites = new java.util.ArrayList<>(favourites.stream().filter(java.util.Objects::nonNull)
+                .filter(f -> f.matches("[a-z0-9_]{1,32}")).distinct().limit(12).toList());
+        if (playstyle == null || !PLAYSTYLES.contains(playstyle)) playstyle = "";
+        if (hudPreset == null || !HUD_PRESETS.contains(hudPreset)) hudPreset = "";
+        hudGridSize = clamp(hudGridSize, 2, 16);
+        lowFireAmount = clamp(lowFireAmount, 0, 80);
+        motionBlurStrength = clamp(motionBlurStrength, 10, 90);
+        zoomLevel = clamp(zoomLevel, 2, 10);
+        particleDistance = clamp(particleDistance, 4, 64);
+        lowTotemAt = clamp(lowTotemAt, 0, 5);
+        inventoryTintStrength = clamp(inventoryTintStrength, 5, 60);
+        if (inventoryColor == null || (!inventoryColor.isEmpty() && gg.pk.client.util.Colors.parseHex(inventoryColor) == null)) inventoryColor = "";
+        if (accentPreset == null) accentPreset = "";
+        if (autoGGText == null || autoGGText.isBlank()) autoGGText = "gg";
+        autoGGText = autoGGText.replaceAll("[\\p{Cntrl}]", "").trim();
+        if (autoGGText.length() > 32) autoGGText = autoGGText.substring(0, 32);
+        if (autoGGText.isEmpty() || autoGGText.startsWith("/")) autoGGText = "gg";   // never a command
         if (customAccent == null || (!customAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(customAccent) == null)) customAccent = "";
         if (customBackground == null || (!customBackground.isEmpty() && gg.pk.client.util.Colors.parseHex(customBackground) == null)) customBackground = "";
+        // v3
+        menuBlur = clamp(menuBlur, 0, 20);
+        if (!"classic".equals(hudStyle)) hudStyle = "premium";
+        if (hudAccent == null || (!hudAccent.isEmpty() && gg.pk.client.util.Colors.parseHex(hudAccent) == null)) hudAccent = "#7C83F7";
+        hudOpacity = clamp(hudOpacity, 0, 100);
+        hudRadius = clamp(hudRadius, 0, 8);
+        java.util.Map<String, String> slots = new java.util.HashMap<>();
+        if (cosmeticSlots != null) for (var e : cosmeticSlots.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) continue;
+            if (gg.pk.client.cosmetics.Cosmetics.validEquip(e.getKey(), e.getValue())) slots.put(e.getKey(), e.getValue());
+        }
+        cosmeticSlots = slots;
+        if (cosmeticColor == null || gg.pk.client.util.Colors.parseHex(cosmeticColor) == null) cosmeticColor = "#7C83F7";
+        timeOfDay = clamp(timeOfDay, 0, 23999);
+        if (!"rain".equals(weather) && !"thunder".equals(weather)) weather = "clear";
+        scoreboardScale = clamp(scoreboardScale, 50, 150);
+        lowShieldAmount = clamp(lowShieldAmount, 0, 60);
+        chatHistory = clamp(chatHistory, 100, 1000);
+        if (fpsBoostSaved == null) fpsBoostSaved = new java.util.HashMap<>();
     }
 
     public static synchronized void save() {
+        saveDueAt = 0;
         if (path == null) return;
         PkConfig c = get();
         c.sanitize();
         try {
             Files.createDirectories(path.getParent());
             Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
+            String json = GSON.toJson(c);
             try (Writer w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                GSON.toJson(c, w);
+                w.write(json);
             }
             try {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING);
             }
+            // tell the launcher bridge (settings sync, protocol 2); a no-op until the bridge installs a hook
+            gg.pk.client.link.PkLink.settingsChanged(json);
         } catch (IOException e) {
             LOG.warn("PK Client settings could not be saved", e);
         }
     }
+
+    private static transient long saveDueAt;
+
+    /** Save a moment later (slider drags, rapid clicks): many changes become one write. */
+    public static synchronized void saveSoon() { saveDueAt = System.currentTimeMillis() + 400; }
+
+    /** Writes a pending {@link #saveSoon()} once it is due (called every client tick), or now when {@code force}. */
+    public static synchronized void flush(boolean force) {
+        if (saveDueAt == 0 || (!force && System.currentTimeMillis() < saveDueAt)) return;
+        saveDueAt = 0;
+        save();
+    }
+
+    /** Serialises the current settings (what save() writes). */
+    public static synchronized String toJson() { return GSON.toJson(get()); }
+
+    public static final java.util.Set<String> PLAYSTYLES = java.util.Set.of("pvp", "survival", "builder", "performance");
+    public static final java.util.Set<String> HUD_PRESETS = java.util.Set.of("pvp", "survival", "minimal", "streamer");
 
     /** Every lobby widget id the game knows. Unknown ids in the file are dropped. */
     public static final java.util.Set<String> LOBBY_WIDGET_IDS =

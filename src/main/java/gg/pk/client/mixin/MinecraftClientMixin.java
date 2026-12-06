@@ -17,13 +17,14 @@ public abstract class MinecraftClientMixin {
     /** Swaps the vanilla title screen for the PK home screen, unless the player picked the classic one. */
     @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
     private Screen pk$titleScreen(Screen screen) {
-        if (screen != null && screen.getClass() == TitleScreen.class && !PkConfig.get().classicTitleScreen
+        if (screen != null && screen.getClass() == TitleScreen.class && !PkConfig.get().classicTitleScreen && !PkTitleScreen.consumeClassicOnce()
                 && !((MinecraftClient) (Object) this).isDemo()) {
             PkTitleScreen.refreshWorlds();
             return new PkTitleScreen();
         }
         if (screen != null && screen.getClass() == net.minecraft.client.gui.screen.GameMenuScreen.class
-                && ((net.minecraft.client.gui.screen.GameMenuScreen) screen).shouldShowMenu() && !PkConfig.get().classicPauseScreen) {
+                && ((net.minecraft.client.gui.screen.GameMenuScreen) screen).shouldShowMenu() && !PkConfig.get().classicPauseScreen
+                && !gg.pk.client.compat.ReplayCompat.inReplay()) {   // ReplayMod adds its replay controls to the vanilla pause menu
             return new gg.pk.client.screen.PkPauseScreen();
         }
         return screen;

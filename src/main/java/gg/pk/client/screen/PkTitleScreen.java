@@ -7,6 +7,7 @@ import gg.pk.client.theme.PkTheme;
 import gg.pk.client.theme.ThemeBackground;
 import gg.pk.client.ui.BlockButton;
 import gg.pk.client.ui.GlassButton;
+import gg.pk.client.ui.PixelButton;
 import gg.pk.client.ui.Icons;
 import gg.pk.client.ui.PkButton;
 import gg.pk.client.ui.PkDraw;
@@ -115,38 +116,36 @@ public class PkTitleScreen extends Screen {
         boolean first = System.currentTimeMillis() - openedAt < 300;   // animate only when the menu opens
         long step = 55;
         int n = 0;
+        // PK Pixel main stack (feat/menu-v2): Continue (when there is a last world), Play, Multiplayer
         if (hasContinue) {
             String world = lastWorldName;
-            BlockButton c = addDrawableChild(new BlockButton(x, y, bw, bh, "Continue",
-                    BlockButton.Kind.LAUNCH, () -> client.createIntegratedServerLoader().start(world, () -> client.setScreen(this))));
+            PixelButton c = addDrawableChild(new PixelButton(x, y, bw, bh, "Continue",
+                    true, () -> client.createIntegratedServerLoader().start(world, () -> client.setScreen(this))));
             c.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal("Play " + lastWorldDisplay)));
             n++;
             y += bh + gap;
         }
-        if (hasContinue) {
-            GlassButton sp = new GlassButton(x, y, bw, bh, "Singleplayer", () -> client.setScreen(new SelectWorldScreen(this)));
-            if (first) sp.appear(120 + step * n);
-            addDrawableChild(sp);
-        } else {
-            addDrawableChild(new BlockButton(x, y, bw, bh, "Play", BlockButton.Kind.LAUNCH, () -> client.setScreen(new SelectWorldScreen(this))));
-        }
+        addDrawableChild(new PixelButton(x, y, bw, bh, "Play", !hasContinue, () -> client.setScreen(new SelectWorldScreen(this))));
         n++;
         y += bh + gap;
-        GlassButton mp = addDrawableChild(new GlassButton(x, y, bw, bh, "Multiplayer", this::openMultiplayer));
-        if (first) mp.appear(120 + step * n);
+        PixelButton mp = addDrawableChild(new PixelButton(x, y, bw, bh, "Multiplayer", false, this::openMultiplayer));
         n++;
         if (!client.isMultiplayerEnabled()) {
             mp.active = false;
             mp.setTooltip(Tooltip.of(Text.literal("Multiplayer is turned off for this account.")));
         }
         y += bh + gap;
-        int third = (bw - 2 * gap) / 3;
-        GlassButton o = addDrawableChild(new GlassButton(x, y, third, bh, "Options",
-                () -> client.setScreen(new OptionsScreen(this, client.options))).icon(Icons.SETTINGS));
-        GlassButton pk = addDrawableChild(new GlassButton(x + third + gap, y, third, bh, "PK Menu",
-                () -> client.setScreen(new PkModsScreen(this))).icon(Icons.HOME));
-        GlassButton q = addDrawableChild(new GlassButton(x + bw - third, y, third, bh, "Quit", client::scheduleStop).icon(Icons.QUIT));
-        if (first) { o.appear(120 + step * n); pk.appear(150 + step * n); q.appear(180 + step * n); }
+        // PK Menu, Party, Settings (+ a small Quit block)
+        int qw = bh;
+        int third = (bw - qw - 3 * gap) / 3;
+        addDrawableChild(new PixelButton(x, y, third, bh, "PK Menu", false,
+                () -> client.setScreen(new gg.pk.client.menu.PkMenuOverlay(this))));
+        addDrawableChild(new PixelButton(x + third + gap, y, third, bh, "Party", false,
+                () -> client.setScreen(new gg.pk.client.menu.PartyScreen(this))));
+        addDrawableChild(new PixelButton(x + 2 * (third + gap), y, third, bh, "Settings", false,
+                () -> client.setScreen(new OptionsScreen(this, client.options))));
+        PixelButton q = addDrawableChild(new PixelButton(x + bw - qw, y, qw, bh, "X", false, client::scheduleStop));
+        q.setTooltip(Tooltip.of(Text.literal("Quit game")));
         n++;
         y += bh;
 
@@ -194,8 +193,27 @@ public class PkTitleScreen extends Screen {
                 () -> client.setScreen(new PkMenuScreen(this, PkMenuScreen.Page.SKINS))).icon(Icons.SKINS).iconOnly());
         ix -= s + 4;
         addDrawableChild(new GlassButton(ix, 7, s, s, "Mods",
-                () -> client.setScreen(new PkModsScreen(this))).icon(Icons.MODS).iconOnly());
+                () -> client.setScreen(new gg.pk.client.menu.PkMenuOverlay(this))).icon(Icons.MODS).iconOnly());
+        if (gg.pk.client.compat.ReplayCompat.loaded()) {
+            // ReplayMod adds "Replay Viewer" to the vanilla title screen, which the PK lobby replaces: offer it here.
+            ix -= s + 4;
+            addDrawableChild(new GlassButton(ix, 7, s, s, "Replay Viewer", () -> {
+                if (!gg.pk.client.compat.ReplayCompat.openReplayViewer()) {
+                    classicOnce = true;
+                    client.setScreen(new net.minecraft.client.gui.screen.TitleScreen());
+                }
+            }).icon(Icons.REPLAY).iconOnly());
+        }
         coinsRight = ix - 6;
+    }
+
+    private static boolean classicOnce;
+
+    /** True once after the Replay Viewer fallback asked for the vanilla title screen (where ReplayMod's button is). */
+    public static boolean consumeClassicOnce() {
+        boolean v = classicOnce;
+        classicOnce = false;
+        return v;
     }
 
     private int coinsRight;
@@ -297,7 +315,7 @@ public class PkTitleScreen extends Screen {
         ThemeBackground.Theme theme = ThemeBackground.current();
         if (theme == ThemeBackground.Theme.WORLD) {
             this.renderPanoramaBackground(ctx, delta);   // the slowly turning Minecraft world
-            this.applyBlur();
+            gg.pk.client.visual.PkBlur.behindMenu(ctx);
             ctx.fill(0, 0, this.width, this.height, Colors.withAlpha(0xFF0B0C0E, 0.38f));
         } else {
             ThemeBackground.render(ctx, theme, 0, 0, this.width, this.height, ThemeBackground.time());
@@ -324,6 +342,9 @@ public class PkTitleScreen extends Screen {
             // pixel drop shadow, like the PK site's big letters
             PkFont.drawBlockScaled(ctx, tr, "PK Client", lx + sc, ly + sc, sc, Colors.withAlpha(shadow, in));
             PkFont.drawBlockScaled(ctx, tr, "PK Client", lx, ly, sc, (alpha << 24) | 0xFFFFFF);
+            // "PK" in PK red over the white wordmark (PK Pixel logo)
+            int pkRed = ThemeBackground.current() == ThemeBackground.Theme.PK_RED ? 0xFFFFFF : (PkTheme.accent() & 0xFFFFFF);
+            PkFont.drawBlockScaled(ctx, tr, "PK", lx, ly, sc, (alpha << 24) | pkRed);
             String sub = "Minecraft " + PkClient.mcVersion() + "  \u00b7  Fabric";
             if (!compactLogo) PkFont.drawBlock(ctx, tr, sub, cx - PkFont.blockWidth(tr, sub) / 2, ly + 7 * sc + 8, Colors.withAlpha(0xFFFFFFFF, 0.8f * in));
         }
@@ -347,6 +368,7 @@ public class PkTitleScreen extends Screen {
         // bottom corners
         String left = "PK Client " + PkClient.version();
         PkFont.draw(ctx, tr, left, 8, this.height - 14, Colors.withAlpha(0xFFFFFFFF, 0.45f));
+        profileCorner(ctx, tr, 8, this.height - 22 - 30);
         // rotating tip, bottom centre, fades between tips
         long cycle = 7000;
         long el = System.currentTimeMillis() - openedAt;
@@ -370,6 +392,39 @@ public class PkTitleScreen extends Screen {
             PkFont.draw(ctx, tr, "PK News", x + 8, y + 6, PkTheme.accent());
             PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, news.get(0).title(), w - 16), x + 8, y + 19, 0xFFFFFFFF);
         }
+    }
+
+    /** PK name + role badge + level, from the launcher (PkLink); plain "Offline" chip when there is none. */
+    private void profileCorner(DrawContext ctx, TextRenderer tr, int x, int y) {
+        gg.pk.client.link.PkLink.PkProfile p = gg.pk.client.link.PkLink.profile();
+        String name = p != null && !p.name().isEmpty() ? p.name() : client.getSession().getUsername();
+        String role = p != null && !p.role().isEmpty() ? p.role().toUpperCase(java.util.Locale.ROOT) : null;
+        String level = p != null && p.level() > 0 ? "LV " + p.level() : null;
+        String status = gg.pk.client.link.PkLink.connected() ? (p == null ? "NOT SIGNED IN TO PK" : null) : "OFFLINE";
+        int w = 30 + Math.max(PkFont.width(tr, name), 0) + 8;
+        int badgeW = (role != null ? gg.pk.client.ui.Pixel.chipWidth(tr, role) + 4 : 0) + (level != null ? gg.pk.client.ui.Pixel.chipWidth(tr, level) : 0);
+        if (status != null) badgeW = gg.pk.client.ui.Pixel.chipWidth(tr, status);
+        w = Math.max(w, 30 + badgeW + 8);
+        gg.pk.client.ui.Pixel.panel(ctx, x, y, w, 28, gg.pk.client.ui.Pixel.PANEL);
+        gg.pk.client.ui.Pixel.rect(ctx, x + 4, y + 4, 20, 20, 0xFF0E0F12);
+        SkinView.face(ctx, x + 6, y + 6, 16);
+        PkFont.draw(ctx, tr, name, x + 30, y + 4, 0xFFFFFFFF);
+        int bx = x + 30;
+        if (status != null) {
+            gg.pk.client.ui.Pixel.chip(ctx, tr, bx, y + 14, status, gg.pk.client.ui.Pixel.PANEL_HI, gg.pk.client.ui.Pixel.MUTED);
+        } else {
+            if (role != null) bx += gg.pk.client.ui.Pixel.chip(ctx, tr, bx, y + 14, role, roleColour(role), 0xFFFFFFFF) + 4;
+            if (level != null) gg.pk.client.ui.Pixel.chip(ctx, tr, bx, y + 14, level, gg.pk.client.ui.Pixel.GOLD, 0xFF121316);
+        }
+    }
+
+    private static int roleColour(String role) {
+        return switch (role) {
+            case "OWNER", "ADMIN", "STAFF" -> gg.pk.client.ui.Pixel.RED;
+            case "VIP", "MVP", "PLUS" -> 0xFF8A6A12;
+            case "CREATOR", "YOUTUBE" -> 0xFFB0306A;
+            default -> 0xFF3A3C44;
+        };
     }
 
     private static void coinPill(DrawContext ctx, TextRenderer tr, int right, int y, int h) {

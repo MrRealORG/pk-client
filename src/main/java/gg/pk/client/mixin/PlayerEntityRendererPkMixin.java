@@ -20,6 +20,10 @@ public class PlayerEntityRendererPkMixin {
             at = @At("TAIL"))
     private void pk$view(AbstractClientPlayerEntity player, PlayerEntityRenderState state, float tickDelta, CallbackInfo ci) {
         ((PkRenderState) state).pk$setView(PkSocial.view(player.getUuid()));
+        ((PkRenderState) state).pk$setCosmetics(gg.pk.client.cosmetics.CosmeticState.forPlayer(player));
+        // Totem pop counter on the vanilla nametag (only where vanilla already shows the name).
+        Text pops = gg.pk.client.mods.Totems.suffix(player.getUuid());
+        if (pops != null && state.displayName != null) state.displayName = state.displayName.copy().append(pops);
     }
 
     @Inject(method = "renderLabelIfPresent(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;Lnet/minecraft/text/Text;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",

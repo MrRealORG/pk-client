@@ -16,4 +16,12 @@ public class PlayerEntityRenderStatePkMixin implements PkRenderState {
 
     @Override
     public void pk$setView(PkSocial.View view) { pk$view = view; }
+
+    @Unique private java.util.Map<String, String> pk$cosmetics = java.util.Map.of();
+
+    @Override
+    public java.util.Map<String, String> pk$cosmetics() { return pk$cosmetics; }
+
+    @Override
+    public void pk$setCosmetics(java.util.Map<String, String> slots) { pk$cosmetics = slots == null ? java.util.Map.of() : slots; }
 }

@@ -20,12 +20,26 @@
     "ChatHudMixin",
     "ChatScreenMixin",
     "GameMenuInvoker",
+    "OverlayLookPkMixin",
+    "WaterFogPkMixin",
+    "ItemPhysicsPkMixin",
     "PlayerEntityRenderStatePkMixin",
     "PlayerEntityRendererPkMixin",
     "PlayerListHudPkMixin",
     "PlayerListEntryPkMixin",
     "PartyOutlinePkMixin",
-    "PartyOutlineColorPkMixin"
+    "PartyOutlineColorPkMixin",
+    "EntityStatusPkMixin",
+    "ParticleLimitPkMixin",
+    "ZoomMousePkMixin",
+    "HandledScreenPkMixin",
+    "WorldLookTimePkMixin",
+    "WorldLookWeatherPkMixin",
+    "ScoreboardPkMixin",
+    "BossBarPkMixin",
+    "OwnNametagPkMixin",
+    "LowShieldPkMixin",
+    "ChatHistoryPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

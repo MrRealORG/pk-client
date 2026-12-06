@@ -21,6 +21,8 @@ import net.minecraft.text.Text;
 public class PkPauseScreen extends Screen {
     private final GameMenuScreen vanilla = new GameMenuScreen(true);
 
+    private long openedAt;
+
     public PkPauseScreen() { super(Text.literal("Paused")); }
 
     /** Pure layout rule: width of the main column for a given screen width. */
@@ -28,6 +30,7 @@ public class PkPauseScreen extends Screen {
 
     @Override
     protected void init() {
+        if (openedAt == 0) openedAt = System.currentTimeMillis();
         vanilla.init(client, width, height);
         int w = columnWidth(width);
         boolean tools = width >= 2 * w + 40;
@@ -62,22 +65,39 @@ public class PkPauseScreen extends Screen {
             addDrawableChild(new GlassButton(tx, ty + bh + gap, w, bh, "Screenshots", () -> client.setScreen(new ScreenshotsScreen(this))));
             addDrawableChild(new GlassButton(tx, ty + 2 * (bh + gap), w, bh, "Chat tweaks", () -> client.setScreen(new ChatTweaksScreen(this))));
             addDrawableChild(new GlassButton(tx, ty + 3 * (bh + gap), w, bh, "HUD editor", () -> client.setScreen(new HudEditorScreen(this))));
+            addDrawableChild(new GlassButton(tx, ty + 4 * (bh + gap), w, bh, "Cosmetics", () -> {
+                gg.pk.client.menu.PkMenuOverlay o = new gg.pk.client.menu.PkMenuOverlay(this);
+                o.showCategory(gg.pk.client.menu.ModuleRegistry.Category.COSMETICS);
+                client.setScreen(o);
+            }));
         }
     }
 
+    /**
+     * Screen.render already calls renderBackground once; the old version also called it from render, so the dim was
+     * drawn twice (too dark). Now: one soft PK blur of the game, one even dim that fades in.
+     */
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        ctx.fill(0, 0, width, height, 0xB0101114);
+        float p = PkConfig.get().reduceMotion ? 1f : gg.pk.client.util.Ease.progress(openedAt, 220);
+        boolean blurred = gg.pk.client.visual.PkBlur.behindMenu(ctx);
+        ctx.fill(0, 0, width, height, gg.pk.client.util.Colors.withAlpha(0xFF0B0C10, (blurred ? 0.45f : 0.68f) * p));
     }
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
-        renderBackground(ctx, mx, my, delta);
+        float p = PkConfig.get().reduceMotion ? 1f : gg.pk.client.util.Ease.progress(openedAt, 260);
         int w = columnWidth(width);
         int x = width >= 2 * w + 40 ? (width - (2 * w + 20)) / 2 : (width - w) / 2;
-        PkDraw.text(ctx, textRenderer, "PAUSED", x, 12, PkTheme.accent());
-        PkDraw.text(ctx, textRenderer, client.isInSingleplayer() ? "Singleplayer" : "Multiplayer", x, 24, PkTheme.muted());
+        // background + buttons slide up a few pixels as the menu opens
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate(0, Math.round((1f - p) * 8f), 0);
         super.render(ctx, mx, my, delta);
+        ctx.getMatrices().pop();
+        PkDraw.text(ctx, textRenderer, "PAUSED", x, 12, PkTheme.text());
+        String where = client.isInSingleplayer() ? "Singleplayer" : (client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address : "Multiplayer");
+        PkDraw.text(ctx, textRenderer, where, x, 24, PkTheme.muted());
+        ctx.fill(x, 36, x + 24, 37, PkTheme.accent());
     }
 
     @Override

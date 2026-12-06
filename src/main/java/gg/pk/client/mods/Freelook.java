@@ -21,6 +21,7 @@ public final class Freelook {
     public static boolean active() {
         MinecraftClient mc = MinecraftClient.getInstance();
         boolean want = key != null && key.isPressed() && mc.currentScreen == null && mc.player != null
+                && !gg.pk.client.compat.ReplayCompat.cameraFeaturesOff()
                 && allowed(PkConfig.get().freelook, !mc.isInSingleplayer(), PkConfig.get().freelookServers);
         if (want && !on) { yaw = mc.player.getYaw(); pitch = mc.player.getPitch(); }
         on = want;

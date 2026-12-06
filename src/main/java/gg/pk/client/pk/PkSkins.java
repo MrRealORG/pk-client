@@ -55,6 +55,9 @@ public final class PkSkins {
     }
 
     private static final ConcurrentHashMap<UUID, Slot> SLOTS = new ConcurrentHashMap<>();
+    /** Skin keys that failed to download or decode, with when: tried again after {@link #RETRY_MS}. */
+    private static final ConcurrentHashMap<String, Long> FAILED = new ConcurrentHashMap<>();
+    static final long RETRY_MS = 60_000;
     private static volatile boolean enabled = true;
     private static volatile int revision;
 
@@ -79,13 +82,15 @@ public final class PkSkins {
         String key = url + (slim ? "#slim" : "#wide");
         Slot old = SLOTS.get(uuid);
         if (old != null && old.key.equals(key)) return;
-        if (old == null && SLOTS.size() >= MAX_SKINS) return;
+        Long failedAt = FAILED.get(key);
+        if (failedAt != null && System.currentTimeMillis() - failedAt < RETRY_MS) return;   // keep the vanilla skin for now
+        if (old == null && SLOTS.size() >= MAX_SKINS && !evictAbsent()) return;
         Slot s = new Slot(key, slim);
         SLOTS.put(uuid, s);
         release(old);
         IO.execute(() -> {
             byte[] png = download(url);
-            if (png != null) decode(uuid, s, png, SkinCheck.MAX_DOWNLOAD_BYTES);
+            if (png == null || !decode(uuid, s, png, SkinCheck.MAX_DOWNLOAD_BYTES)) failed(uuid, s);
         });
     }
 
@@ -99,7 +104,50 @@ public final class PkSkins {
         SLOTS.put(uuid, s);
         release(old);
         byte[] copy = png.clone();
-        IO.execute(() -> decode(uuid, s, copy, MAX_LAUNCHER_PNG));
+        IO.execute(() -> { if (!decode(uuid, s, copy, MAX_LAUNCHER_PNG)) failed(uuid, s); });
+    }
+
+    /**
+     * A download or decode failed: forget the slot (so it neither blocks the player nor fills the cache) and remember
+     * the key for a minute, then a later lookup may try again. Worker thread.
+     */
+    private static void failed(UUID uuid, Slot s) {
+        FAILED.put(s.key, System.currentTimeMillis());
+        if (FAILED.size() > 512) FAILED.clear();
+        MinecraftClient.getInstance().execute(() -> SLOTS.remove(uuid, s));
+    }
+
+    /** Cache full: drop skins of players who are no longer in the world. True when room was made. Game thread. */
+    private static boolean evictAbsent() {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.getNetworkHandler() == null) return false;
+        boolean freed = false;
+        UUID self = mc.getSession() == null ? null : mc.getSession().getUuidOrNull();
+        for (UUID u : SLOTS.keySet()) {
+            if (u.equals(self) || mc.getNetworkHandler().getPlayerListEntry(u) != null) continue;
+            drop(u);
+            freed = true;
+        }
+        return freed;
+    }
+
+    /** Refresh: forget every PK skin and every failure, so the next lookups download them fresh. Game thread. */
+    public static void refreshAll() {
+        FAILED.clear();
+        for (UUID u : SLOTS.keySet()) drop(u);
+        revision++;
+    }
+
+    /** The PK skin texture for this player (null = none ready), for menus that draw the skin themselves. */
+    public static Identifier texture(UUID uuid) {
+        Slot s = uuid == null || !enabled ? null : SLOTS.get(uuid);
+        return s == null ? null : s.texture;
+    }
+
+    /** Slim arms for the PK skin of this player (only meaningful when {@link #texture} is not null). */
+    public static boolean slim(UUID uuid) {
+        Slot s = uuid == null ? null : SLOTS.get(uuid);
+        return s != null && s.slim;
     }
 
     /** Back to the vanilla skin for this player. */
@@ -149,12 +197,13 @@ public final class PkSkins {
         }
     }
 
-    private static void decode(UUID uuid, Slot slot, byte[] png, int maxBytes) {
-        if (SkinCheck.checkPng(png, maxBytes) != null) return;
+    /** Decodes on the worker thread and registers on the game thread. False when the PNG is not a usable skin. */
+    private static boolean decode(UUID uuid, Slot slot, byte[] png, int maxBytes) {
+        if (SkinCheck.checkPng(png, maxBytes) != null) return false;
         NativeImage out = null;
         try (NativeImage src = NativeImage.read(png)) {
             int w = src.getWidth(), h = src.getHeight();
-            if (w != 64 || (h != 64 && h != 32)) return;
+            if (w != 64 || (h != 64 && h != 32)) return false;
             int[] argb = new int[64 * h];
             for (int y = 0; y < h; y++) for (int x = 0; x < 64; x++) argb[y * 64 + x] = src.getColorArgb(x, y);
             int[] px = SkinCheck.normalize(argb, h);
@@ -163,7 +212,7 @@ public final class PkSkins {
         } catch (Exception e) {
             LOG.debug("PK skin unreadable: {}", e.toString());
             if (out != null) out.close();
-            return;
+            return false;
         }
         NativeImage image = out;
         MinecraftClient client = MinecraftClient.getInstance();
@@ -179,6 +228,7 @@ public final class PkSkins {
                 LOG.debug("PK skin texture failed: {}", e.toString());
             }
         });
+        return true;
     }
 
     private static void release(Slot s) {

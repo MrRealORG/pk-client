@@ -104,6 +104,32 @@ public final class Crosshair {
         return b;
     }
 
+    // last shape, reused while nothing changed (the crosshair draws every frame)
+    private static List<Box> cached;
+    private static int cachedKey = Integer.MIN_VALUE;
+
+    static List<Box> shapeCached(Style style, int size, int gap, int t, boolean dot) {
+        int key = (((style.ordinal() * 31 + size) * 31 + gap) * 31 + t) * 2 + (dot ? 1 : 0);
+        if (cached == null || key != cachedKey) { cached = shape(style, size, gap, t, dot); cachedKey = key; }
+        return cached;
+    }
+
+    /** Dynamic crosshair: extra gap while moving (by speed) and for a moment after an attack. Pure, unit tested. */
+    public static int spread(boolean enabled, double blocksPerSecond, float attackCooldown) {
+        if (!enabled) return 0;
+        int move = (int) Math.min(4, Math.round(blocksPerSecond / 1.6));
+        int hit = attackCooldown < 0.9f ? Math.round((1f - attackCooldown) * 3) : 0;
+        return Math.min(6, move + hit);
+    }
+
+    private static int dynamicSpread() {
+        PkConfig c = PkConfig.get();
+        if (!c.crosshairDynamic) return 0;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        float cd = mc.player == null ? 1f : mc.player.getAttackCooldownProgress(0f);
+        return spread(true, gg.pk.client.hud.PkHud.speed(), cd);
+    }
+
     /** True while the crosshair sits on a living mob or player. */
     public static boolean onTarget() {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -122,7 +148,7 @@ public final class Crosshair {
     /** Draws the shape centred at (cx, cy) in the current matrix units. */
     public static void draw(DrawContext ctx, int cx, int cy, int color) {
         PkConfig c = PkConfig.get();
-        List<Box> boxes = shape(Style.byId(c.crosshairStyle), c.crosshairSize, c.crosshairGap, c.crosshairThickness, c.crosshairDot);
+        List<Box> boxes = shapeCached(Style.byId(c.crosshairStyle), c.crosshairSize, c.crosshairGap + dynamicSpread(), c.crosshairThickness, c.crosshairDot);
         if (c.crosshairOutline) {
             int o = Colors.withAlpha(0xFF000000, 0.75f * ((color >>> 24) / 255f));
             for (Box b : boxes) ctx.fill(cx + b.x - 1, cy + b.y - 1, cx + b.x + b.w + 1, cy + b.y + b.h + 1, o);
