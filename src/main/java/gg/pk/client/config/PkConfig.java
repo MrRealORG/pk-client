@@ -238,6 +238,71 @@ public final class PkConfig {
     /** Zoom: press once to zoom, press again to stop (instead of holding). */
     public boolean zoomToggle = false;
 
+
+    // ---- Client v4 (2026-12-06). Looks, readouts and comfort only; nothing plays the game for you.
+    /** Custom playstyle presets saved by the player: name -> module ids that are on. */
+    public java.util.Map<String, java.util.List<String>> customPresets = new java.util.LinkedHashMap<>();
+    /** Last preset applied (built-in id or "custom:<name>"), for the menu tick. */
+    public String lastPreset = "";
+    /** Content store: open on this tab (mod, resourcepack, shader). */
+    public String storeTab = "mod";
+    /** Emotes: play on your own player model; send to PK players when the launcher can relay them. */
+    public boolean emotes = true;
+    public boolean emotesThirdPerson = true;
+    public boolean emotesShare = true;
+    public boolean emotesOthers = true;
+    /** Old (1.7/1.8) first-person animations, look only. */
+    public boolean oldAnimations = false;
+    public boolean oldSwordBlock = true;
+    public boolean oldHideShieldWhenBlocking = true;
+    public boolean oldRod = true;
+    public boolean oldBow = true;
+    public boolean oldEat = true;
+    public boolean oldSwingWhileUsing = true;
+    public boolean oldArmorFlash = true;
+    /** Saturation + hunger overlay on the food bar; durability numbers on the hotbar. */
+    public boolean hungerOverlay = false;
+    public boolean hungerSaturation = true;
+    public boolean hungerPreview = true;
+    /** Arrow counter HUD box; only while holding a bow or crossbow when {@link #arrowsOnlyWithBow}. */
+    public boolean hudArrows = false;
+    public boolean arrowsOnlyWithBow = true;
+    /** Pack display: the active resource packs in a HUD box. */
+    public boolean hudPacks = false;
+    /** Held item info HUD box: name, count in inventory, durability; fades out. */
+    public boolean hudHeldItem = false;
+    public int heldItemFadeSeconds = 3;   // 1..10, 0 = never fades
+    /** Streamer mode: hide your name, the server address and (optionally) coordinates on screen. */
+    public boolean streamerMode = false;
+    public boolean streamerHideName = true;
+    public String streamerAlias = "You";
+    public boolean streamerHideServer = true;
+    public boolean streamerHideCoords = false;
+    /** Tab list: numeric ping, player heads, sort. */
+    public boolean tabTweaks = false;
+    public boolean tabNumericPing = true;
+    public boolean tabHeads = true;
+    public String tabSort = "vanilla";    // vanilla, name, ping
+    /** Hotbar: slot numbers, durability numbers, vanilla held item name. */
+    public boolean hotbarTweaks = false;
+    public boolean hotbarNumbers = true;
+    public boolean hotbarDurability = true;
+    public boolean hotbarHideItemName = false;
+    /** Damage: hurt-cam strength (vanilla Damage Tilt option) and crit/sharpness particle multiplier. */
+    public boolean damageTweaks = false;
+    public int hurtCam = 100;             // 0..100 %
+    public int critParticles = 100;       // 0..500 %
+    /** Chat search window (Ctrl+F in chat). */
+    public boolean chatSearch = true;
+    /** Mini-map: OFF by default; surface of loaded chunks only, no entities, no caves. */
+    public boolean minimap = false;
+    public int minimapSize = 96;          // 64..160 GUI px
+    public int minimapZoom = 1;           // 1..4 blocks per pixel
+    public boolean minimapRotate = false;
+    public boolean minimapCoords = true;
+    /** Quick clip: a hotkey asks PK Launcher Studio to save the last N seconds of its replay buffer. */
+    public boolean quickClip = true;
+    public int clipSeconds = 30;          // 10..120
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
 
@@ -339,6 +404,25 @@ public final class PkConfig {
         lowShieldAmount = clamp(lowShieldAmount, 0, 60);
         chatHistory = clamp(chatHistory, 100, 1000);
         if (fpsBoostSaved == null) fpsBoostSaved = new java.util.HashMap<>();
+        // v4
+        java.util.Map<String, java.util.List<String>> presets = new java.util.LinkedHashMap<>();
+        if (customPresets != null) for (var e : customPresets.entrySet()) {
+            String n = gg.pk.client.presets.Presets.cleanName(e.getKey());
+            if (n == null || e.getValue() == null || presets.size() >= gg.pk.client.presets.Presets.MAX_CUSTOM) continue;
+            presets.put(n, new java.util.ArrayList<>(e.getValue().stream().filter(java.util.Objects::nonNull)
+                    .filter(id -> id.matches("[a-z0-9_]{1,40}")).distinct().limit(200).toList()));
+        }
+        customPresets = presets;
+        if (lastPreset == null) lastPreset = "";
+        if (!"resourcepack".equals(storeTab) && !"shader".equals(storeTab)) storeTab = "mod";
+        heldItemFadeSeconds = clamp(heldItemFadeSeconds, 0, 10);
+        streamerAlias = gg.pk.client.streamer.Streamer.cleanAlias(streamerAlias);
+        if (!"name".equals(tabSort) && !"ping".equals(tabSort)) tabSort = "vanilla";
+        hurtCam = clamp(hurtCam, 0, 100);
+        critParticles = clamp(critParticles, 0, 500);
+        minimapSize = clamp(minimapSize, 64, 160);
+        minimapZoom = clamp(minimapZoom, 1, 4);
+        clipSeconds = clamp(clipSeconds, 10, 120);
     }
 
     public static synchronized void save() {

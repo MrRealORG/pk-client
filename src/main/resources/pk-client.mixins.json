@@ -39,7 +39,15 @@
     "BossBarPkMixin",
     "OwnNametagPkMixin",
     "LowShieldPkMixin",
-    "ChatHistoryPkMixin"
+    "ChatHistoryPkMixin",
+    "PlayerEntityModelEmotePkMixin",
+    "DebugHudPkMixin",
+    "HeldItemRendererPkMixin",
+    "ArmorFeatureRendererPkMixin",
+    "EquipmentRendererPkMixin",
+    "ClientPlayerParticlesPkMixin",
+    "InGameHudV4PkMixin",
+    "PlayerListHudV4PkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

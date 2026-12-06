@@ -83,7 +83,7 @@ public enum HudElement {
     SERVER("server", "Server address", c -> c.hudServer, (c, v) -> c.hudServer = v) {
         @Override String[] text(MinecraftClient mc, boolean preview) {
             ServerInfo s = mc.getCurrentServerEntry();
-            if (s != null && !mc.isInSingleplayer()) return pair("IP", s.address);
+            if (s != null && !mc.isInSingleplayer()) return pair("IP", gg.pk.client.streamer.StreamerText.server(s.address));
             return preview ? placeholder("IP", "on servers") : null;
         }
     },
@@ -211,7 +211,7 @@ public enum HudElement {
         }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
             box(ctx, w, h);
-            String[] v = Snap.COORDS;
+            String[] v = gg.pk.client.streamer.StreamerText.hideCoords() ? HIDDEN3 : Snap.COORDS;
             int lw = PkFont.width(tr, "X");
             for (int i = 0; i < 3; i++) {
                 PkFont.draw(ctx, tr, AXES[i], PAD, 4 + i * LINE, label());
@@ -293,6 +293,55 @@ public enum HudElement {
             }
         }
     },
+    ARROWS("arrows", "Arrow counter", c -> c.hudArrows, (c, v) -> c.hudArrows = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            if (mc.player == null) return preview ? new int[]{PAD + PkFont.width(tr, "Arrows") + PAD, 15} : null;
+            if (!preview && PkConfig.get().arrowsOnlyWithBow && !V4.holdingBow(mc)) return null;
+            return new int[]{3 + 16 + 4 + Math.max(PkFont.width(tr, "000"), PkFont.width(tr, V4.arrowsTxt)) + PAD, 18};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            box(ctx, w, h);
+            if (Snap.ARROW != null) ctx.drawItem(Snap.ARROW, 3, 1);
+            PkFont.draw(ctx, tr, V4.arrowsTxt, 3 + 16 + 4, 5, V4.arrows == 0 ? accent() : INK);
+        }
+    },
+    PACKS("packs", "Pack display", c -> c.hudPacks, (c, v) -> c.hudPacks = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            List<String> p = V4.packs;
+            if (p.isEmpty()) return preview ? new int[]{PAD + PkFont.width(tr, "No resource packs") + PAD, 15} : null;
+            int w = PkFont.width(tr, "Packs");
+            for (String s : p) w = Math.max(w, PkFont.width(tr, s));
+            return new int[]{PAD + w + PAD, 4 + LINE * (p.size() + 1) + 1};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            box(ctx, w, h);
+            List<String> p = V4.packs;
+            if (p.isEmpty()) { PkFont.draw(ctx, tr, "No resource packs", PAD, 4, MUTE); return; }
+            PkFont.draw(ctx, tr, "Packs", PAD, 4, label());
+            for (int i = 0; i < p.size(); i++) PkFont.draw(ctx, tr, p.get(i), PAD, 4 + LINE * (i + 1), INK);
+        }
+    },
+    HELD("helditem", "Held item info", c -> c.hudHeldItem, (c, v) -> c.hudHeldItem = v) {
+        @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) {
+            if (V4.heldName == null) return preview ? new int[]{PAD + PkFont.width(tr, "Held item") + PAD, 18} : null;
+            if (!preview && V4.heldAlpha() <= 0.02f) return null;
+            int w = Math.max(PkFont.width(tr, V4.heldName), PkFont.width(tr, V4.heldInfo));
+            return new int[]{3 + 16 + 4 + w + PAD, 22};
+        }
+        @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
+            if (V4.heldName == null) { box(ctx, w, h); PkFont.draw(ctx, tr, "Held item", PAD, 5, MUTE); return; }
+            float a = preview ? 1f : V4.heldAlpha();
+            if (pass != 2) {
+                PkConfig c = PkConfig.get();
+                if (c.hudBackground) Round.fill(ctx, 0, 0, w, h, premium() ? c.hudRadius : 3,
+                        Colors.withAlpha(light ? 0xFFF7F7FA : 0xFF101116, a * (premium() ? c.hudOpacity / 100f : 0.62f)));
+            }
+            if (pass == 1) return;
+            if (V4.held != null && a > 0.5f) ctx.drawItem(V4.held, 3, 3);
+            PkFont.draw(ctx, tr, V4.heldName, 3 + 16 + 4, 2, Colors.withAlpha(INK, a));
+            PkFont.draw(ctx, tr, V4.heldInfo, 3 + 16 + 4, 12, Colors.withAlpha(MUTE, a));
+        }
+    },
     KEYSTROKES("keystrokes", "Keystrokes", c -> c.hudKeystrokes, (c, v) -> c.hudKeystrokes = v) {
         @Override int[] size(MinecraftClient mc, TextRenderer tr, boolean preview) { return new int[]{3 * K + 2 * G, 2 * K + G + G + 20 + G + 9}; }
         @Override void draw(DrawContext ctx, MinecraftClient mc, TextRenderer tr, int w, int h, boolean preview) {
@@ -313,6 +362,7 @@ public enum HudElement {
 
     static final int PAD = 5, LINE = 10, K = 22, G = 2, COMPASS_W = 150;
     private static final String[] AXES = {"X", "Y", "Z"};
+    private static final String[] HIDDEN3 = {"hidden", "hidden", "hidden"};
     private static final java.util.function.Function<net.minecraft.util.Identifier, RenderLayer> GUI_TEXTURED = RenderLayer::getGuiTextured;
 
     /**
@@ -419,6 +469,7 @@ public enum HudElement {
     /** Called once per client tick: snapshot every value the HUD draws. */
     public static void refreshAll(MinecraftClient mc) {
         Snap.refresh(mc);
+        V4.refresh(mc);
         for (HudElement e : VALUES) e.snap = e.enabled() ? e.text(mc, false) : null;
     }
 

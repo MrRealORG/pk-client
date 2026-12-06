@@ -24,4 +24,16 @@ public class PlayerEntityRenderStatePkMixin implements PkRenderState {
 
     @Override
     public void pk$setCosmetics(java.util.Map<String, String> slots) { pk$cosmetics = slots == null ? java.util.Map.of() : slots; }
+
+    @Unique private String pk$emote;
+    @Unique private float pk$emoteTime;
+
+    @Override
+    public String pk$emote() { return pk$emote; }
+
+    @Override
+    public float pk$emoteTime() { return pk$emoteTime; }
+
+    @Override
+    public void pk$setEmote(String id, float seconds) { pk$emote = id; pk$emoteTime = seconds; }
 }

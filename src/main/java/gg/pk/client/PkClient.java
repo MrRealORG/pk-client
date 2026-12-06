@@ -38,6 +38,8 @@ public final class PkClient implements ClientModInitializer {
     public static KeyBinding hudEditorKey;
     public static KeyBinding waypointsKey;
     public static KeyBinding waypointAddKey;
+    public static KeyBinding emoteKey;
+    public static KeyBinding clipKey;
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
@@ -72,6 +74,11 @@ public final class PkClient implements ClientModInitializer {
                 "key.pk-client.hud_editor", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_CONTROL, "key.categories.pk-client"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "key.categories.pk-client"));
+        // v4: emote wheel and quick replay clip
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.pk-client"));
+        clipKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.clip", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, "key.categories.pk-client"));
 
         // Combo and reach (display only): measured when you hit something.
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
@@ -88,6 +95,7 @@ public final class PkClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((ctx, tick) -> {
             gg.pk.client.mods.WaypointRender.renderHud(ctx);
             gg.pk.client.hud.PkHud.render(ctx);
+            gg.pk.client.minimap.Minimap.render(ctx);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             gg.pk.client.mods.Totems.tick(client);
@@ -95,6 +103,13 @@ public final class PkClient implements ClientModInitializer {
             gg.pk.client.hud.PkHud.tick(client);
             PkConfig.flush(false);
             gg.pk.client.mods.WaypointRender.tick(client);
+            gg.pk.client.emotes.EmoteState.tick(client);
+            gg.pk.client.oldanim.OldAnim.tick(client);
+            gg.pk.client.minimap.Minimap.tick(client);
+            while (emoteKey.wasPressed()) {
+                if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.EmoteWheelScreen(emoteKey));
+            }
+            while (clipKey.wasPressed()) gg.pk.client.clip.QuickClip.press();
             while (waypointsKey.wasPressed()) {
                 if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.WaypointsScreen(null));
             }
@@ -238,6 +253,9 @@ public final class PkClient implements ClientModInitializer {
         }, version(), mcVersion());
         gg.pk.client.pk.PkSocial.init(bridge);
         gg.pk.client.cosmetics.CosmeticState.init();
+        gg.pk.client.emotes.EmoteState.init();   // v4: emotes shared through the launcher (feature "emotes")
+        gg.pk.client.clip.QuickClip.init();      // v4: Studio clip hotkey (feature "studio.clip")
+        gg.pk.client.minimap.Minimap.init();     // v4: mini-map + server "no mini-map" signals
         // PK cosmetics: one feature layer on every player renderer (look only, see cosmetics/CosmeticRenderer)
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
             if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr)

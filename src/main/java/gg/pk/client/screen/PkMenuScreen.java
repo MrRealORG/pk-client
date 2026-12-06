@@ -435,7 +435,7 @@ public class PkMenuScreen extends Screen {
         if (client.world == null) return "Not in a world";
         if (client.isInSingleplayer()) return "Singleplayer";
         var entry = client.getCurrentServerEntry();
-        return entry != null ? entry.address : "Multiplayer";
+        return entry != null ? gg.pk.client.streamer.StreamerText.server(entry.address) : "Multiplayer";
     }
 
     private static String launcherStatus() {

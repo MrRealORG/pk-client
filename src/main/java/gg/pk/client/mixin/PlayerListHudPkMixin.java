@@ -15,6 +15,8 @@ public class PlayerListHudPkMixin {
     @Inject(method = "getPlayerName", at = @At("RETURN"), cancellable = true)
     private void pk$name(PlayerListEntry entry, CallbackInfoReturnable<Text> cir) {
         Text t = PkSocial.tabName(entry, cir.getReturnValue());
+        Text scrubbed = gg.pk.client.streamer.StreamerText.scrub(t);   // v4 streamer mode
+        if (scrubbed != t) { cir.setReturnValue(scrubbed); return; }
         if (t != cir.getReturnValue()) cir.setReturnValue(t);
     }
 }
