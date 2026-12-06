@@ -23,7 +23,7 @@ public abstract class GameRendererMixin {
     /** Zoom: lowers the FOV while the zoom key is held. */
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void pk$zoom(float tickDelta, boolean changingFov, CallbackInfoReturnable<Float> cir) {
-        cir.setReturnValue(Features.applyZoom(cir.getReturnValueF()));
+        if (changingFov) cir.setReturnValue(Features.applyZoom(cir.getReturnValueF()));   // world only, not the hand
     }
 
     /** Fullbright: the lightmap reads a high gamma (the saved option is untouched). */

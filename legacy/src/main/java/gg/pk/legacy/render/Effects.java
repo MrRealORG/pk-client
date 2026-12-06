@@ -46,6 +46,7 @@ public final class Effects {
         PkConfig c = PkConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!c.menuBlur || s == null || mc.world == null || s instanceof ChatScreen) return false;
+        if (s instanceof gg.pk.legacy.screen.HudEditorScreen) return false;   // you need to see the world while placing the HUD
         return s instanceof PkScreen || c.menuBlurEverywhere;
     }
 
@@ -103,7 +104,7 @@ public final class Effects {
     public static void renderMotionBlur() {
         MinecraftClient mc = MinecraftClient.getInstance();
         PkConfig c = PkConfig.get();
-        boolean on = c.motionBlur && !c.reduceMotion && mc.world != null && GLX.supportsFbo()
+        boolean on = c.motionBlur && !c.reduceMotion && mc.world != null && GLX.supportsFbo() && mc.options.fbo
                 && (mc.currentScreen == null || mc.currentScreen instanceof ChatScreen);
         if (!on) { historyValid = false; return; }
         Framebuffer main = mc.getFramebuffer();

@@ -41,8 +41,12 @@ public abstract class ChatHudMixin {
         if (c.chatStack && plain.equals(pk$last) && !messages.isEmpty()) {
             pk$count++;
             ChatHudLine last = messages.remove(0);
-            while (!visibleMessages.isEmpty() && visibleMessages.get(0).getCreationTick() == last.getCreationTick()
-                    && visibleMessages.get(0).getId() == last.getId()) visibleMessages.remove(0);
+            // remove only the wrapped lines of that one message (same tick and id, until its text is used up)
+            int left = last.getText().asUnformattedString().length();
+            while (left > 0 && !visibleMessages.isEmpty() && visibleMessages.get(0).getCreationTick() == last.getCreationTick()
+                    && visibleMessages.get(0).getId() == last.getId()) {
+                left -= Math.max(1, visibleMessages.remove(0).getText().asUnformattedString().length());
+            }
             out = text.copy().append(new LiteralText(" \u00a77(x" + pk$count + ")"));
         } else {
             pk$last = plain;

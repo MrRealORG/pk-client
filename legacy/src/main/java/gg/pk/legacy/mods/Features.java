@@ -49,10 +49,16 @@ public final class Features {
     }
 
     /** FOV after zoom. Called every frame from GameRenderer.getFov. */
+    private static long zoomLast;
+
     public static float applyZoom(float fov) {
         PkConfig c = PkConfig.get();
         float target = zoomTarget(zooming, c.zoomFactor, zoomScroll);
-        zoomCur = c.zoomSmooth && !c.reduceMotion ? zoomCur + (target - zoomCur) * 0.25f : target;
+        long now = System.nanoTime();
+        float dt = zoomLast == 0 ? 0.016f : Math.min(0.1f, (now - zoomLast) / 1e9f);
+        zoomLast = now;
+        // time-based (getFov runs several times a frame): ~90 % of the way in 120 ms
+        zoomCur = c.zoomSmooth && !c.reduceMotion ? gg.pk.legacy.util.Anim.approach(zoomCur, target, 19f, dt) : target;
         if (Math.abs(zoomCur - target) < 0.01f) zoomCur = target;
         return fov / zoomCur;
     }
