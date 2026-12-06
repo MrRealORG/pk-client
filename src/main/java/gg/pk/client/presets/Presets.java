@@ -55,10 +55,17 @@ public final class Presets {
         return moduleId != null && !cosmetic && !NEVER.contains(moduleId) && !moduleId.startsWith("cos_");
     }
 
+    /** Privacy switches a preset may turn on (Recording) but never off: streamer mode stays on once you chose it. */
+    public static final Set<String> ONLY_ON = Set.of("streamer");
+
     /** What applying a preset does: every managed module id -> on/off. Unknown ids in {@code on} are ignored. */
     public static Map<String, Boolean> plan(Collection<String> on, Collection<String> managedIds) {
         Map<String, Boolean> out = new LinkedHashMap<>();
-        for (String id : managedIds) out.put(id, on.contains(id));
+        for (String id : managedIds) {
+            boolean v = on.contains(id);
+            if (!v && ONLY_ON.contains(id)) continue;
+            out.put(id, v);
+        }
         return out;
     }
 

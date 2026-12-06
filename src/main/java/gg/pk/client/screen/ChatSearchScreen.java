@@ -45,7 +45,7 @@ public class ChatSearchScreen extends ToolScreen {
         field.setPlaceholder(Text.literal("Words to find"));
         field.setChangedListener(s -> { query = s; refresh(); });
         add(field, 16);
-        label(hits.size() + (hits.size() == 1 ? " line" : " lines") + " of " + all.size());
+        label(all.size() + (all.size() == 1 ? " line in chat" : " lines in chat"));
         button("Copy all matches", PkButton.Style.SECONDARY, () -> {
             StringBuilder sb = new StringBuilder();
             for (int i = hits.size() - 1; i >= 0; i--) sb.append(ChatTweaks.forCopy(hits.get(i))).append('\n');
@@ -66,6 +66,7 @@ public class ChatSearchScreen extends ToolScreen {
     protected void drawLeft(DrawContext ctx, int mouseX, int mouseY) {
         Round.fill(ctx, lx, ly, lw, lh, 5, PkTheme.panel());
         Round.outline(ctx, lx, ly, lw, lh, 5, PkTheme.border());
+        PkDraw.textFit(ctx, textRenderer, hits.size() + (hits.size() == 1 ? " match" : " matches"), lx + 6, ly - 10, lw - 12, PkTheme.muted());
         if (hits.isEmpty()) {
             PkDraw.textFit(ctx, textRenderer, all.isEmpty() ? "Chat is empty." : "No line has all of those words.", lx + 8, ly + 8, lw - 16, PkTheme.muted());
             return;

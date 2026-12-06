@@ -78,6 +78,9 @@ class ClientV4Test {
         Map<String, Boolean> now = Map.of("fps", true, "cps", true, "coords", false);
         assertEquals(1, Presets.changes(plan, now));
         assertEquals(List.of("fps"), Presets.capture(plan));
+        // streamer mode: Recording turns it on, other presets leave it alone
+        assertFalse(Presets.plan(List.of("fps"), List.of("fps", "streamer")).containsKey("streamer"));
+        assertEquals(Boolean.TRUE, Presets.plan(Presets.RECORDING.on(), List.of("fps", "streamer")).get("streamer"));
     }
 
     @Test
