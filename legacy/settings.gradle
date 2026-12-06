@@ -1,0 +1,11 @@
+// PK Client for Minecraft 1.8.9 (Legacy Fabric). Separate Gradle build:
+// run ./gradlew build from inside legacy/. The root (1.21.4) build does not include it.
+pluginManagement {
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        maven { name = 'LegacyFabric'; url = 'https://maven.legacyfabric.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+rootProject.name = 'pk-client-legacy'

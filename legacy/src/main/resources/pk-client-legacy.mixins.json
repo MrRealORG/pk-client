@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "gg.pk.legacy.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "client": [
+    "MinecraftClientMixin",
+    "GameOptionsMixin",
+    "KeyBindingMixin",
+    "InGameHudMixin",
+    "GameRendererMixin",
+    "WorldRendererMixin",
+    "LivingEntityRendererMixin",
+    "LivingEntityRendererAccessor",
+    "PlayerEntityRendererMixin",
+    "HeldItemRendererMixin",
+    "ShaderEffectMixin",
+    "ChatHudMixin",
+    "MenuButtonsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
