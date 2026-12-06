@@ -1035,6 +1035,28 @@ Definition of done for any screen: matches §3 tokens, works at GUI scale 1–4,
 
 ---
 
+## 8. Changelog
+
+### 2026-11-28 — PK Menu v2 (branch feat/menu-v2, merged with bridge protocol 2 1c12ed2)
+OWNER RULE kept: nothing removed. Old `PkModsScreen`, `PkMenuScreen` (13 pages), skin changer, bridge and every module stay; Right Shift and the pause-menu button now open the new overlay.
+
+- **PK Menu overlay** (`menu/PkMenuOverlay`, Right Shift): full-screen PK Pixel overlay, solid dim (no blur), left rail All/HUD/Combat/Visual/World/Utility/Social with counts, search (type anywhere; matches names, keywords and setting labels), favourites row (star on a tile or middle-click), tile grid (32×32 icon, name, switch, gear), 120 ms open/close in 3 hard steps (instant with Reduce motion), status chip `PK CONNECTED` / `OFFLINE`, Edit HUD, Playstyle. Gear / right-click opens a generic settings panel (toggles, sliders, choices, colours) plus "Open editor" / "Move on screen" for modules with their own screen (crosshair, waypoints, chat, screenshots, HUD).
+- **Module registry** (`menu/ModuleRegistry`, pure Java, tested) filled by `menu/PkModules` (40 modules): FPS, CPS, keystrokes, armour, potions, coordinates (+biome line, facing), direction bar, ping, clock, speed, memory, server, item counter, crosshair editor (shape/size/gap/thickness/colour/**dynamic**), hit colour, reach, combo, fullbright, block outline, **low fire**, **clear water**, **item physics**, colour filter, waypoints, death waypoint, day, biome, zoom, freelook (**off on servers by default**, "Allow on servers" toggle), toggle sprint/sneak, screenshots, key sounds, chat tweaks, **auto GG** (servers only, 15 s cooldown, never a command), party HUD. All client-side look/readout only.
+- **Icons**: `tools/gen_pk_icons.py` draws every icon from hand-made 12×12 ASCII glyphs → `textures/gui/pk_icons32.png` (bevelled tile in one bright accent per category) and `pk_icons16.png`, plus generated `ui/PkIcons.java`. Category accents: HUD #35C3F3, Combat #F2333F, Visual #F5C02E, World #2FA35A, Utility #FF8A2A, Social #FF5FA2.
+- **PK Pixel kit** (`ui/Pixel`, `ui/PixelButton`): 2-px bevels, hard 4-px shadow, stepped corners, Blockletter headings, pixel switch; no gradients/blur.
+- **HUD editor**: snapping maths moved to `hud/HudSnap` (edges, centre, other items, then grid; tested), grid on/off (`hudGrid`, `hudGridSize`), 10 % scale steps, presets PvP / Survival / Minimal / Streamer (`hud/HudPresets`; Streamer hides coords, IP, biome), Reset, works without a world (says so). New **Party** HUD element (`HudElement.PARTY`) fed by `PkLink.party()`.
+- **First launch** (`menu/FirstLaunchScreen`): "How do you play?" PvP / Survival / Builder / Performance (`menu/Playstyles`, tested); Performance also lowers vanilla video settings (only lowers). Also reachable from PK Menu → Playstyle.
+- **Title screen**: PK Pixel buttons (Continue/Play, Multiplayer, PK Menu, Party, Settings, Quit), "PK" in red on the wordmark, PK profile corner (face, PK name, role badge, `LV n`, or `OFFLINE` / `NOT SIGNED IN TO PK`). New `menu/PartyScreen`.
+- **Performance**: HUD values + placement computed once per tick (`HudElement.refreshAll`, `PkHud` placed-array); per-frame render walks the array, draws in two batches (all backgrounds, then content) and allocates nothing in PK code. `PkFont` caches styled text and widths per string (`util/BoundedCache`, cleared on GUI-scale change). Crosshair shape cached.
+- **Settings**: still `config/pk-client.json`; every save calls the settings-sync hook.
+- **Tests**: `ModuleRegistryTest`, `HudSnapTest`, `ConfigV2Test` (load/save round-trip, sync hook, sanitising, presets, playstyles, auto GG, dynamic crosshair), `BoundedCacheTest`.
+- **Dev screenshots**: `-Dpk.devshots=1` walks first launch → title → menu → settings → (creates a world) HUD → HUD editor → in-game menu → party and saves `run/screenshots/pk-*.png`, then quits. Off for players; the party in those shots is sample data installed only in that mode.
+
+### UI ↔ bridge seam (`link/PkLink`)
+The menu/HUD/title only read `gg.pk.client.link.PkLink` (no networking, no Minecraft classes):
+`BridgeStatus.connected()`, `ProfileSource.profile()` → `PkProfile(name, role, level)` or null, `PartySource.members()` → `PartyMember(name, host, speaking, muted)`, `SettingsSync.settingsChanged(json)` (called on every config save).
+`menu/PkLinkWiring` installs the protocol-2 sources from `gg.pk.client.pk.Pk`: status = `Pk::connected`, profile = `Pk.self()`, party = `Pk.party(i)` (rebuilt only when `Pk.partyRevision()` changes), settings sync = `Pk.publishSettings(...)` in the BRIDGE.md §5.2 shape (`version`, `preset`, `modules{id:{enabled}}`, `hud{id:{x,y,scale,enabled}}`), and `Pk.onSettings(...)` applies incoming module switches without echoing. Speaking/muted are not in protocol 2 yet (always false).
+
 ## Appendix A. Sources used
 - pk-client code: `bridge/PkBridge.java`, `bridge/BridgeMessages.java` (feat/party-menu 66d818a), `PkClient.java`, `mods/Modules.java`, `config/PkConfig.java`, `screen/*`, `docs/SPEC.md`, `docs/BRIDGE.md`, `docs/VERSIONS.md`, `docs/PROGRESS.md`, `build.gradle`.
 - PK-Launcher code (feat/pk-style e8ff06737): `packages/app-lib/src/api/pk_bridge/{protocol,server,mod,jar}.rs`, `packages/app-lib/src/api/instance/run.rs`, `apps/app/src/api/pk_bridge.rs`, `apps/pk-launcher-ui/src/features/pk-client.js`, `apps/pk-launcher-ui/src/party/{party,settings}.js`, `apps/pk-launcher-ui/src/party/sdk/` (vendored from pk-backend feat/party 9aa52f9).
