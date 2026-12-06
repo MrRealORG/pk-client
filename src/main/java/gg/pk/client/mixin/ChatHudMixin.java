@@ -35,6 +35,7 @@ public abstract class ChatHudMixin implements ChatCopier {
             at = @At("HEAD"), argsOnly = true)
     private Text pk$tweak(Text message) {
         PkConfig c = PkConfig.get();
+        message = gg.pk.client.streamer.StreamerText.scrub(message);   // v4 streamer mode: your name -> alias
         String raw = message.getString();
         Text out = message;
 
@@ -84,5 +85,12 @@ public abstract class ChatHudMixin implements ChatCopier {
             sb.append(line);
         }
         return ChatTweaks.forCopy(sb.toString().replaceAll("\\s{2,}", " "));
+    }
+
+    @Override
+    public java.util.List<String> pk$allMessages() {
+        java.util.List<String> out = new java.util.ArrayList<>(messages.size());
+        for (ChatHudLine l : messages) out.add(l.content().getString());
+        return out;
     }
 }

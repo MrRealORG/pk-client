@@ -95,7 +95,7 @@ public class PkPauseScreen extends Screen {
         super.render(ctx, mx, my, delta);
         ctx.getMatrices().pop();
         PkDraw.text(ctx, textRenderer, "PAUSED", x, 12, PkTheme.text());
-        String where = client.isInSingleplayer() ? "Singleplayer" : (client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address : "Multiplayer");
+        String where = client.isInSingleplayer() ? "Singleplayer" : (client.getCurrentServerEntry() != null ? gg.pk.client.streamer.StreamerText.server(client.getCurrentServerEntry().address) : "Multiplayer");
         PkDraw.text(ctx, textRenderer, where, x, 24, PkTheme.muted());
         ctx.fill(x, 36, x + 24, 37, PkTheme.accent());
     }

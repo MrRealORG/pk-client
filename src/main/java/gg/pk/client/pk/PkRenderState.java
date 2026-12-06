@@ -10,4 +10,11 @@ public interface PkRenderState {
     java.util.Map<String, String> pk$cosmetics();
 
     void pk$setCosmetics(java.util.Map<String, String> slots);
+
+    /** Emote this player is playing (id) and for how long (seconds), or null. Set in updateRenderState. */
+    String pk$emote();
+
+    float pk$emoteTime();
+
+    void pk$setEmote(String id, float seconds);
 }

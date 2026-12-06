@@ -270,3 +270,13 @@ otherwise. No green dots.
 | PK Client | `src/main/java/gg/pk/client/bridge/{PkBridge,BridgeMessages}.java`, Skins / Accounts pages in `screen/PkMenuScreen.java` |
 | PK backend | `POST /v1/players/lookup` (public PK player data by Minecraft UUID), `POST /v1/me/minecraft` (link, session auth) in pk-backend |
 | Tests | launcher: Rust unit tests in `protocol.rs`/`jar.rs` (incl. `protocol_two_messages_parse`, `pk_profile_is_sanitized`, `players_answer_keeps_only_public_fields`), `apps/pk-launcher-ui/tests/v210-pk-client-bridge.test.js`, `tests/v5-pk-client-page.test.js`; client: `src/test/java/gg/pk/client/BridgeProtocolTest.java` |
+
+## 10. PK Client v4 messages (2026-12-06, optional features)
+
+Each is sent by the game only when the launcher's `hello.ok` lists the feature. Older launchers simply never get them, and the game ignores unknown message types.
+
+| Feature | Game → launcher | Launcher → game | Launcher work needed |
+|---|---|---|---|
+| `content.install` | `{type:"content.install", id, projectId, kind:"mod"\|"resourcepack"\|"shader", mcVersion, loader?:"fabric"}` | `{type:"content.install.result", id, ok, message, restartRequired}` | Download the Modrinth project's best version for this instance into its folder (same checks as the launcher's own installer) and answer. Without it the game installs directly. |
+| `emotes` | `{type:"emote.play", emote, server?}` | `{type:"emote.played", uuid, emote}` | Relay through pk-backend to PK players on the same server (gateway presence already knows who is where); never echo to the sender. Emote ids: wave, dance, clap, point, facepalm, sit, shrug, salute (the game drops unknown ids). |
+| `studio.clip` | `{type:"studio.clip", id, seconds (10..120), server?}` | `{type:"studio.clip.result", id, ok, message, file?}` | Save the last N seconds of the Studio replay buffer; answer ok=false with a plain message when the buffer is off. |
