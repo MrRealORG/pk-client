@@ -34,14 +34,35 @@ public final class PkModules {
         return registry;
     }
 
+    private static boolean batch;
+
+    /** Switches many modules at once (presets) and saves once at the end. */
+    public static void applyBatch(java.util.Map<String, Boolean> plan) {
+        ModuleRegistry r = registry();
+        batch = true;
+        try {
+            for (var e : plan.entrySet()) {
+                Module m = r.get(e.getKey());
+                if (m != null && m.on() != e.getValue()) {
+                    try { m.set().accept(e.getValue()); } catch (RuntimeException ex) { gg.pk.client.PkClient.LOG.warn("Preset could not switch {}", e.getKey(), ex); }
+                }
+            }
+        } finally {
+            batch = false;
+        }
+        changed();
+    }
+
     /** Every change: save (which also fires the settings-sync hook) and re-place the HUD. */
     static void changed() {
+        if (batch) return;
         PkConfig.save();
         PkHud.markDirty();
     }
 
     /** Slider moves: re-place the HUD now, write the file once the drag settles. */
     static void changedSoon() {
+        if (batch) return;
         PkConfig.saveSoon();
         PkHud.markDirty();
     }
@@ -323,6 +344,95 @@ public final class PkModules {
                 }, "Needs PK Launcher for PK skins; vanilla skin otherwise"));
         r.add(m("party", "Party HUD", "Your PK Party and who is talking", Category.SOCIAL, "party", "friends voice",
                 () -> c().hudParty, v -> c().hudParty = v, hudBox(), HUD_EDITOR, "Needs PK Launcher"));
+        // ---- v4 (2026-12-06): presets, content store, emotes, old animations, HUD extras, streamer mode, tab list,
+        // hotbar, damage, chat search, mini-map, quick clip. Looks, readouts and comfort only; no cheats.
+        r.add(m("presets", "Playstyle Presets", "PvP, Survival, Building, Minimal, Recording, or your own", Category.UTILITY, "grid",
+                "preset playstyle profile pvp survival building minimal recording save",
+                () -> !c().lastPreset.isEmpty(), v -> open(gg.pk.client.screen.PresetsScreen::new).run(), List.of(),
+                open(gg.pk.client.screen.PresetsScreen::new), "One click switches a whole set of modules"));
+        r.add(m("store", "Content Store", "Mods, shaders and resource packs from Modrinth", Category.UTILITY, "world",
+                "modrinth download install mods shaders resource packs store browse",
+                () -> false, v -> open(gg.pk.client.screen.ContentStoreScreen::new).run(), List.of(),
+                open(gg.pk.client.screen.ContentStoreScreen::new), "Only for this Minecraft version; new mods need a restart"));
+        r.add(m("emotes", "Emotes", "Wave, dance, clap and more (hold G)", Category.SOCIAL, "party",
+                "emote dance wave clap point facepalm sit shrug salute wheel",
+                () -> c().emotes, v -> { c().emotes = v; if (!v) gg.pk.client.emotes.EmoteState.stopSelf(); },
+                List.of(tog("Switch to third person while playing", () -> c().emotesThirdPerson, v -> c().emotesThirdPerson = v),
+                        tog("Show my emotes to PK players", () -> c().emotesShare, v -> c().emotesShare = v),
+                        tog("See other players' emotes", () -> c().emotesOthers, v -> c().emotesOthers = v)),
+                () -> { MinecraftClient mc2 = MinecraftClient.getInstance(); if (mc2.player != null) mc2.setScreen(new gg.pk.client.screen.EmoteWheelScreen(null)); },
+                "Others see them only with PK Client and a PK Launcher that shares emotes"));
+        r.add(m("oldanim", "Old Animations", "1.7/1.8 sword block, rod, bow, eating, armour flash", Category.VISUAL, "reach",
+                "1.7 1.8 old animations block hit blockhit sword rod bow eat swing armor red",
+                () -> c().oldAnimations, v -> c().oldAnimations = v,
+                List.of(tog("Sword block pose (hold use)", () -> c().oldSwordBlock, v -> c().oldSwordBlock = v),
+                        tog("Hide shield while sword blocking", () -> c().oldHideShieldWhenBlocking, v -> c().oldHideShieldWhenBlocking = v),
+                        tog("Old fishing rod", () -> c().oldRod, v -> c().oldRod = v),
+                        tog("Old bow", () -> c().oldBow, v -> c().oldBow = v),
+                        tog("Old eating and drinking", () -> c().oldEat, v -> c().oldEat = v),
+                        tog("Swing while using an item", () -> c().oldSwingWhileUsing, v -> c().oldSwingWhileUsing = v),
+                        tog("Armour turns red when hurt", () -> c().oldArmorFlash, v -> c().oldArmorFlash = v)), null,
+                "Looks only: swords still don't block and nothing changes how you fight"));
+        r.add(m("hunger", "Saturation", "Saturation on the food bar and what food will give you", Category.HUD, "items",
+                "appleskin saturation hunger food preview exhaustion",
+                () -> c().hungerOverlay, v -> c().hungerOverlay = v,
+                List.of(tog("Saturation outline", () -> c().hungerSaturation, v -> c().hungerSaturation = v),
+                        tog("Preview of held food", () -> c().hungerPreview, v -> c().hungerPreview = v)), null, null));
+        r.add(m("arrows", "Arrow Counter", "Arrows you carry", Category.HUD, "items", "arrows bow crossbow ammo count",
+                () -> c().hudArrows, v -> c().hudArrows = v,
+                List.of(tog("Only while holding a bow", () -> c().arrowsOnlyWithBow, v -> c().arrowsOnlyWithBow = v),
+                        tog("Box behind text", () -> c().hudBackground, v -> c().hudBackground = v)), HUD_EDITOR, null));
+        r.add(m("packs", "Pack Display", "Your active resource packs", Category.HUD, "themes", "resource pack texture list",
+                () -> c().hudPacks, v -> c().hudPacks = v, hudBox(), HUD_EDITOR, null));
+        r.add(m("helditem", "Held Item Info", "Name, count and durability of what you hold", Category.HUD, "armor",
+                "held item name durability count enchant fade",
+                () -> c().hudHeldItem, v -> c().hudHeldItem = v,
+                List.of(sl("Fade after", 0, 10, 1, " s", () -> c().heldItemFadeSeconds, v -> c().heldItemFadeSeconds = v),
+                        tog("Box behind text", () -> c().hudBackground, v -> c().hudBackground = v)), HUD_EDITOR, "0 s keeps it on screen"));
+        r.add(m("hotbar", "Hotbar Tweaks", "Slot numbers, durability, item name", Category.HUD, "keystrokes",
+                "hotbar slot numbers durability item name tooltip",
+                () -> c().hotbarTweaks, v -> c().hotbarTweaks = v,
+                List.of(tog("Slot numbers", () -> c().hotbarNumbers, v -> c().hotbarNumbers = v),
+                        tog("Durability on items", () -> c().hotbarDurability, v -> c().hotbarDurability = v),
+                        tog("Hide the vanilla item name", () -> c().hotbarHideItemName, v -> c().hotbarHideItemName = v)), null, null));
+        r.add(m("tablist", "Tab List", "Ping in numbers, player heads, sorting", Category.HUD, "ping",
+                "tab list player list ping numbers heads sort",
+                () -> c().tabTweaks, v -> c().tabTweaks = v,
+                List.of(tog("Ping in numbers", () -> c().tabNumericPing, v -> c().tabNumericPing = v),
+                        tog("Player heads", () -> c().tabHeads, v -> c().tabHeads = v),
+                        choice("Sort", List.of("vanilla", "name", "ping"), List.of("Server order", "Name", "Ping"), () -> c().tabSort, v -> c().tabSort = v)), null, null));
+        r.add(m("damage", "Damage & Hurt Cam", "Less screen shake when hit, more or fewer crit particles", Category.COMBAT, "hitcolor",
+                "hurt cam shake tilt damage particles crit sharpness multiplier",
+                () -> c().damageTweaks, v -> { c().damageTweaks = v; gg.pk.client.mods.DamageTweaksGame.applyTilt(); },
+                List.of(sl("Hurt cam", 0, 100, 5, "%", () -> c().hurtCam, v -> { c().hurtCam = v; gg.pk.client.mods.DamageTweaksGame.applyTilt(); }),
+                        sl("Crit particles", 0, 500, 25, "%", () -> c().critParticles, v -> c().critParticles = v)), null,
+                "Hit tint colour lives in Hit Colour; particles show only on real crits"));
+        r.add(m("streamer", "Streamer Mode", "Hide your name, the server address, coordinates", Category.SOCIAL, "screenshots",
+                "streamer nick hider hide name ip server coordinates record privacy",
+                () -> c().streamerMode, v -> c().streamerMode = v,
+                List.of(tog("Hide my name", () -> c().streamerHideName, v -> c().streamerHideName = v),
+                        choice("Show me as", List.of("You", "Player", "Me", "Streamer"), List.of("You", "Player", "Me", "Streamer"),
+                                () -> c().streamerAlias, v -> c().streamerAlias = v),
+                        tog("Hide server address", () -> c().streamerHideServer, v -> c().streamerHideServer = v),
+                        tog("Hide coordinates (HUD and F3)", () -> c().streamerHideCoords, v -> c().streamerHideCoords = v)), null,
+                "Only your screen changes; the server still knows your name"));
+        r.add(m("chatsearch", "Chat Search", "Ctrl+F in chat to find any line", Category.SOCIAL, "chat", "chat search find filter ctrl f",
+                () -> c().chatSearch, v -> c().chatSearch = v, List.of(),
+                () -> { MinecraftClient mc2 = MinecraftClient.getInstance(); if (mc2.world != null) mc2.setScreen(new gg.pk.client.screen.ChatSearchScreen(mc2.currentScreen)); }, null));
+        r.add(m("minimap", "Mini-map", "Top-down map of the ground around you", Category.WORLD, "waypoints",
+                "minimap map radar top down",
+                () -> c().minimap, v -> c().minimap = v,
+                List.of(sl("Size", 64, 160, 8, " px", () -> c().minimapSize, v -> c().minimapSize = v),
+                        sl("Zoom out", 1, 4, 1, "x", () -> c().minimapZoom, v -> c().minimapZoom = v),
+                        tog("Turn with me", () -> c().minimapRotate, v -> c().minimapRotate = v),
+                        tog("Coordinates under the map", () -> c().minimapCoords, v -> c().minimapCoords = v)), null,
+                "Off by default. Ground only (no caves, no players or mobs); turns off when a server asks"));
+        r.add(m("clip", "Quick Clip", "Save the last seconds as a clip (F8)", Category.UTILITY, "screenshots",
+                "clip replay buffer studio record save highlight",
+                () -> c().quickClip, v -> c().quickClip = v,
+                List.of(sl("Clip length", 10, 120, 5, " s", () -> c().clipSeconds, v -> c().clipSeconds = v)), null,
+                "Needs PK Launcher with Studio's replay buffer on"));
+
         // ---- Cosmetics: PK's own 3D pieces, look only, visible to PK Client players. No capes.
         r.add(m("cosmetics", "Cosmetics", "Show cosmetics, others', colour", Category.COSMETICS, "star", "cosmetic wardrobe hat wings pet halo",
                 () -> c().cosmetics, v -> { c().cosmetics = v; gg.pk.client.cosmetics.CosmeticState.publish(); },

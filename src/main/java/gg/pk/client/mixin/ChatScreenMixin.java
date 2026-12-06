@@ -23,4 +23,12 @@ public class ChatScreenMixin {
         mc.inGameHud.setOverlayMessage(Text.literal("Copied: " + (text.length() > 40 ? text.substring(0, 40) + "\u2026" : text)), false);
         cir.setReturnValue(true);
     }
+
+    /** v4: Ctrl+F in chat opens chat search. */
+    @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true, require = 0)
+    private void pk$search(int keyCode, int scanCode, int modifiers, CallbackInfoReturnable<Boolean> cir) {
+        if (!PkConfig.get().chatSearch || keyCode != org.lwjgl.glfw.GLFW.GLFW_KEY_F || !net.minecraft.client.gui.screen.Screen.hasControlDown()) return;
+        MinecraftClient.getInstance().setScreen(new gg.pk.client.screen.ChatSearchScreen(null));
+        cir.setReturnValue(true);
+    }
 }

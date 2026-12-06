@@ -5,5 +5,7 @@
   "key.pk-client.waypoints": "Open waypoints",
   "key.pk-client.waypoint_add": "Add a waypoint here",
   "key.pk-client.hud_editor": "Edit HUD layout",
+  "key.pk-client.emotes": "Emote wheel (hold)",
+  "key.pk-client.clip": "Save a replay clip (PK Studio)",
   "key.categories.pk-client": "PK Client"
 }

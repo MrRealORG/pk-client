@@ -185,6 +185,11 @@ public final class PkBridge {
         scheduler.schedule(this::connect, wait, TimeUnit.MILLISECONDS);
     }
 
+    private static final java.util.Map<String, java.util.function.Consumer<JsonObject>> EXTRA = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Registers a handler (game thread) for a message type the core switch does not know. Used by v4 features. */
+    public static void on(String type, java.util.function.Consumer<JsonObject> handler) { EXTRA.put(type, handler); }
+
     /** Sends a message if connected. Never throws. */
     public void send(JsonObject msg) {
         WebSocket ws = socket;
@@ -376,7 +381,12 @@ public final class PkBridge {
                 if ("old_client".equals(e.code())) refused = true;
                 gameThread.execute(() -> listener.onError(e));
             }
-            default -> { /* unknown messages are ignored on purpose (newer launcher) */ }
+            default -> {
+                // v4 features register their own message types (emotes, content store, Studio clips)
+                java.util.function.Consumer<JsonObject> h = EXTRA.get(BridgeMessages.type(o));
+                if (h != null) gameThread.execute(() -> h.accept(o));
+                /* other unknown messages are ignored on purpose (newer launcher) */
+            }
         }
     }
 

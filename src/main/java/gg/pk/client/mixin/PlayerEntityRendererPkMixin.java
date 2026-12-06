@@ -24,6 +24,10 @@ public class PlayerEntityRendererPkMixin {
         // Totem pop counter on the vanilla nametag (only where vanilla already shows the name).
         Text pops = gg.pk.client.mods.Totems.suffix(player.getUuid());
         if (pops != null && state.displayName != null) state.displayName = state.displayName.copy().append(pops);
+        // v4: emotes (look only) and streamer mode (your own nametag shows your alias)
+        var em = gg.pk.client.emotes.EmoteState.get(player.getUuid());
+        ((PkRenderState) state).pk$setEmote(em == null ? null : em.id(), em == null ? 0f : em.seconds(System.currentTimeMillis()));
+        if (state.displayName != null && gg.pk.client.streamer.StreamerText.hideName()) state.displayName = gg.pk.client.streamer.StreamerText.scrub(state.displayName);
     }
 
     @Inject(method = "renderLabelIfPresent(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;Lnet/minecraft/text/Text;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
