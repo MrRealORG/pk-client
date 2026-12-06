@@ -19,7 +19,7 @@ Versions checked 2026-12-06 on meta.legacyfabric.net and maven.legacyfabric.net.
 
 ```bash
 cd legacy
-./gradlew build          # jar: legacy/build/libs/pk-client-legacy-<ver>+mc1.8.9.jar
+./gradlew build          # jar: legacy/build/libs/pk-client-<ver>-mc1.8.9.jar (same asset naming as the 1.21 jars, so the launcher can pick it from a release)
 ```
 
 CI: the `build-legacy` job in `.github/workflows/main.yml` uploads the jar as artifact `pk-client-legacy-1.8.9-jar`.
