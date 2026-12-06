@@ -28,10 +28,12 @@ import java.util.List;
 /**
  * PK Menu (Right Shift): full-screen PK Pixel overlay. Left rail of categories, search, favourites row, and a big
  * tile grid: each module tile has its own 32x32 pixel icon, name, on/off switch and a gear for its settings.
- * Opens and closes in 120 ms (3 hard steps; instant with Reduce motion). docs/CLIENT.md 4.1.
+ * Opens and closes with a short eased fade and lift (instant with Reduce motion); scrolling, tile hover and switches
+ * animate smoothly; the world behind is softly blurred (PK blur). Keyboard: type to search, arrows to move, Enter to
+ * switch, Tab for the next category, right-click or G for settings. docs/CLIENT.md 4.1.
  */
 public class PkMenuOverlay extends Screen {
-    private static final long ANIM_MS = 120;
+    private static final long ANIM_MS = 180;
     private static Category lastCategory = Category.ALL;   // remembered for the session
 
     private final Screen parent;
@@ -40,7 +42,14 @@ public class PkMenuOverlay extends Screen {
     private final StringBuilder query = new StringBuilder();
     private List<Module> shown = List.of();
     private List<Module> favs = List.of();
-    private float scroll, maxScroll;
+    private float scroll, maxScroll, scrollTarget;
+    private long lastFrameMs;
+    /** Per-module hover and switch animation (0..1), by module id. */
+    private final java.util.Map<String, float[]> tileAnim = new java.util.HashMap<>();
+    /** Keyboard focus in the grid (-1 = none). */
+    private int focus = -1;
+    /** When the grid content last changed (category / search), for the slide-in. */
+    private long gridChangedAt;
     private long openedAt, closingAt;
     private Module settingsFor;
     /** Slider being dragged in the settings panel (null = none). */
@@ -93,22 +102,28 @@ public class PkMenuOverlay extends Screen {
         int gridH = rows * (tileH + gap);
         maxScroll = Math.max(0, gridY + gridH - (contentY + contentH));
         scroll = Math.max(0, Math.min(scroll, maxScroll));
+        scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
+        if (focus >= shown.size()) focus = shown.isEmpty() ? -1 : shown.size() - 1;
+        gridChangedAt = Util.getMeasuringTimeMs();
     }
 
     private float anim() {
         if (PkConfig.get().reduceMotion) return closingAt != 0 ? 0f : 1f;
         long now = Util.getMeasuringTimeMs();
         float t = closingAt != 0 ? 1f - (now - closingAt) / (float) ANIM_MS : (now - openedAt) / (float) ANIM_MS;
-        return Pixel.steps(t, 3);
+        t = Math.max(0f, Math.min(1f, t));
+        return closingAt != 0 ? t * t * t : gg.pk.client.util.Ease.outCubic(t);   // ease out on open, ease in on close
     }
 
     // ------------------------------------------------------------------ render
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // solid dim, no blur (docs/CLIENT.md 3.1)
+        // in a world: soft PK blur of the game behind, then a dim; on the title screen: solid PK background
         float a = anim();
-        int base = client != null && client.world != null ? ((Pixel.BG & 0xFFFFFF) | 0xE0000000) : Pixel.BG;
+        boolean world = client != null && client.world != null;
+        if (world && PkConfig.get().menuBlur > 0) gg.pk.client.visual.PkBlur.behindMenu(ctx);
+        int base = world ? ((Pixel.BG & 0xFFFFFF) | (PkConfig.get().menuBlur > 0 ? 0xC0000000 : 0xE0000000)) : Pixel.BG;
         ctx.fill(0, 0, width, height, Colors.withAlpha(base, ((base >>> 24) / 255f) * a));
     }
 
@@ -118,9 +133,13 @@ public class PkMenuOverlay extends Screen {
         if (closingAt != 0 && a <= 0f) { finishClose(); return; }
         renderBackground(ctx, mx, my, delta);
         if (a <= 0.01f) return;
-        int lift = Math.round((1f - a) * 8);
+        stepAnimations();
+        int lift = Math.round((1f - a) * 10);
         ctx.getMatrices().push();
-        ctx.getMatrices().translate(0, lift, 0);
+        float sc = 0.985f + 0.015f * a;
+        ctx.getMatrices().translate(width / 2f, height / 2f + lift, 0);
+        ctx.getMatrices().scale(sc, sc, 1f);
+        ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
         TextRenderer tr = textRenderer;
         boolean modal = settingsFor != null;
         int hmx = modal ? -1 : mx, hmy = modal ? -1 : my - lift;
@@ -132,6 +151,34 @@ public class PkMenuOverlay extends Screen {
         if (modal) renderSettings(ctx, tr, mx, my - lift);
         else renderTooltip(ctx, tr, hmx, hmy);
         ctx.getMatrices().pop();
+    }
+
+    /** Frame-rate independent smoothing for scroll, hover and switches. */
+    private void stepAnimations() {
+        long now = Util.getMeasuringTimeMs();
+        float dt = lastFrameMs == 0 ? 16f : Math.min(100f, now - lastFrameMs);
+        lastFrameMs = now;
+        boolean instant = PkConfig.get().reduceMotion;
+        float k = instant ? 1f : (float) (1.0 - Math.exp(-dt / 70.0));
+        scroll += (scrollTarget - scroll) * k;
+        if (Math.abs(scrollTarget - scroll) < 0.25f) scroll = scrollTarget;
+        float kt = instant ? 1f : (float) (1.0 - Math.exp(-dt / 55.0));
+        for (Module m : shown) {
+            float[] st = tileAnim.computeIfAbsent(m.id(), id -> new float[]{0f, m.on() ? 1f : 0f});
+            st[1] += ((m.on() ? 1f : 0f) - st[1]) * kt;
+        }
+    }
+
+    private float hoverOf(Module m, boolean hot) {
+        float[] st = tileAnim.computeIfAbsent(m.id(), id -> new float[]{0f, m.on() ? 1f : 0f});
+        float target = hot ? 1f : 0f;
+        st[0] += (target - st[0]) * (PkConfig.get().reduceMotion ? 1f : 0.35f);
+        return st[0];
+    }
+
+    private float switchOf(Module m) {
+        float[] st = tileAnim.get(m.id());
+        return st == null ? (m.on() ? 1f : 0f) : st[1];
     }
 
     private void renderHeader(DrawContext ctx, TextRenderer tr, int mx, int my) {
@@ -162,7 +209,7 @@ public class PkMenuOverlay extends Screen {
         Pixel.bevel(ctx, bx, y + 5, bw, 20, Pixel.WELL, false);
         Pixel.icon16(ctx, PkIcons.SEARCH, bx + 4, y + 7, 16, Pixel.MUTED);
         String q = query.toString();
-        if (q.isEmpty()) PkFont.draw(ctx, tr, "Search modules\u2026", bx + 24, y + 11, Pixel.MUTED);
+        if (q.isEmpty()) PkFont.draw(ctx, tr, "Search modules\u2026  (just type)", bx + 24, y + 11, Pixel.MUTED);
         else {
             String fit = PkDraw.ellipsize(tr, q, bw - 30);
             PkFont.draw(ctx, tr, fit, bx + 24, y + 11, Pixel.INK);
@@ -212,7 +259,7 @@ public class PkMenuOverlay extends Screen {
         // favourites row
         if (!favs.isEmpty()) {
             int y = favY - sc;
-            PkFont.drawBlock(ctx, tr, "FAVOURITES", contentX, contentY + 2 - sc, Pixel.GOLD);
+            PkFont.drawBlock(ctx, tr, "FAVOURITES", contentX, contentY + 2 - sc, Pixel.SOFT);
             int fw = compact ? 46 : 56;
             for (int i = 0; i < favs.size(); i++) {
                 Module mod = favs.get(i);
@@ -229,16 +276,17 @@ public class PkMenuOverlay extends Screen {
             }
         }
         // section title
-        String title = query.isEmpty() ? category.title.toUpperCase(java.util.Locale.ROOT)
-                : "RESULTS FOR \u201C" + query + "\u201D";
+        String title = query.isEmpty() ? category.title.toUpperCase(java.util.Locale.ROOT) + "  \u00b7  " + shown.size()
+                : shown.size() + (shown.size() == 1 ? " RESULT" : " RESULTS") + " FOR \u201C" + query + "\u201D";
         PkFont.drawBlock(ctx, tr, PkDraw.ellipsize(tr, title, contentW), contentX, gridY - 12 - sc, Pixel.INK);
         if (shown.isEmpty()) {
             PkFont.draw(ctx, tr, "Nothing matches. Try another word.", contentX, gridY + 4 - sc, Pixel.MUTED);
         }
-        // tiles
+        // tiles (slide in a few pixels when the category or search changes)
+        float slide = PkConfig.get().reduceMotion ? 0f : 1f - gg.pk.client.util.Ease.outCubic(Math.min(1f, (Util.getMeasuringTimeMs() - gridChangedAt) / 160f));
         for (int i = 0; i < shown.size(); i++) {
             int x = contentX + (i % cols) * (tileW + gap);
-            int y = gridY + (i / cols) * (tileH + gap) - sc;
+            int y = gridY + (i / cols) * (tileH + gap) - sc + Math.round(slide * (6 + (i / cols) * 2));
             if (y + tileH < contentY || y > contentY + contentH) continue;
             drawTile(ctx, tr, shown.get(i), x, y, mx, my);
         }
@@ -257,9 +305,10 @@ public class PkMenuOverlay extends Screen {
         boolean inView = my >= contentY && my < contentY + contentH;
         boolean hot = inView && in(mx, my, x, y, tileW, tileH);
         boolean on = mod.on();
-        int lift = hot ? 1 : 0;
+        float hp = hoverOf(mod, hot);
+        int lift = Math.round(hp * 2f);
         int ty = y - lift;
-        Pixel.shadow(ctx, x, ty, tileW, tileH, hot ? 5 : 4);
+        Pixel.shadow(ctx, x, ty, tileW, tileH, 4 + lift);
         Pixel.bevel(ctx, x, ty, tileW, tileH, on ? Pixel.PANEL_HI : Pixel.PANEL, true);
         if (on) {
             Pixel.rect(ctx, x + 2, ty, tileW - 4, 2, Pixel.accent());
@@ -273,7 +322,9 @@ public class PkMenuOverlay extends Screen {
         PkFont.draw(ctx, tr, name, x + (tileW - PkFont.width(tr, name)) / 2, ty + tileH - 26, on ? Pixel.INK : Pixel.SOFT);
         // bottom row: switch + gear
         int rowY = ty + tileH - 14;
-        Pixel.toggle(ctx, x + 5, rowY, on, on ? 1f : 0f);
+        Pixel.toggle(ctx, x + 5, rowY, on, switchOf(mod));
+        if (focus >= 0 && focus < shown.size() && shown.get(focus) == mod)
+            Pixel.frame(ctx, x - 2, ty - 2, tileW + 4, tileH + 4, Pixel.accent());
         if (mod.hasSettings()) {
             boolean hotG = hot && in(mx, my, x + tileW - 17, rowY - 2, 14, 14);
             Pixel.icon16(ctx, PkIcons.GEAR, x + tileW - 16, rowY - 1, 12, hotG ? Pixel.accent() : (hot ? 0xFFFFFFFF : 0xFF9A9BA8));
@@ -284,12 +335,12 @@ public class PkMenuOverlay extends Screen {
             boolean hotS = hot && in(mx, my, x + tileW - 15, ty + 2, 13, 13);
             Pixel.icon16(ctx, PkIcons.STAR, x + tileW - 14, ty + 3, 10, fav ? 0xFFFFFFFF : (hotS ? 0xFFC9CAD3 : 0x66FFFFFF));
         }
-        if (mod.serverNote() != null && !compact) Pixel.rect(ctx, x + 4, ty + 4, 3, 3, Pixel.GOLD);
+        if (mod.serverNote() != null && !compact) Pixel.rect(ctx, x + 4, ty + 4, 3, 3, Pixel.MUTED);
     }
 
     private void renderFooter(DrawContext ctx, TextRenderer tr) {
         int y = height - railX - 11;
-        String left = reg.countOn() + " of " + reg.size() + " on  \u00b7  Right Shift to close  \u00b7  middle-click a tile to favourite";
+        String left = reg.countOn() + " of " + reg.size() + " on  \u00b7  type to search  \u00b7  arrows + Enter  \u00b7  Tab: next category  \u00b7  middle-click: favourite";
         PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, left, width - 2 * railX - 100), contentX, y, Pixel.MUTED);
         String v = "PK Client " + PkClient.version();
         PkFont.draw(ctx, tr, v, width - railX - PkFont.width(tr, v), y, Pixel.MUTED);
@@ -307,7 +358,7 @@ public class PkMenuOverlay extends Screen {
         ctx.getMatrices().translate(0, 0, 300);
         Pixel.panel(ctx, x, y, w, h, Pixel.WELL);
         PkFont.draw(ctx, tr, l1, x + 6, y + 4, Pixel.INK);
-        if (l2 != null) PkFont.draw(ctx, tr, l2, x + 6, y + 15, Pixel.GOLD);
+        if (l2 != null) PkFont.draw(ctx, tr, l2, x + 6, y + 15, Pixel.SOFT);
         ctx.getMatrices().pop();
     }
 
@@ -374,7 +425,7 @@ public class PkMenuOverlay extends Screen {
             }
             y += ROW;
         }
-        if (mod.serverNote() != null) { PkFont.draw(ctx, tr, mod.serverNote(), spX + 10, y + 3, Pixel.GOLD); y += 14; }
+        if (mod.serverNote() != null) { PkFont.draw(ctx, tr, mod.serverNote(), spX + 10, y + 3, Pixel.SOFT); y += 14; }
         if (mod.editor() != null) {
             boolean hot = in(mx, my, spX + 8, y + 4, spW - 16, 20);
             Pixel.button(ctx, tr, spX + 8, y + 4, spW - 16, 20, editorLabel(mod), true, hot, false, true);
@@ -484,7 +535,8 @@ public class PkMenuOverlay extends Screen {
             if (in(mx, my, railX + 2, ry, railW - 4, rowH - 2)) {
                 category = lastCategory = cats[i];
                 query.setLength(0);
-                scroll = 0;
+                scroll = scrollTarget = 0;
+                focus = -1;
                 refreshList();
                 click();
                 return true;
@@ -534,7 +586,7 @@ public class PkMenuOverlay extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
         if (settingsFor != null) return true;
-        scroll = Math.max(0, Math.min(maxScroll, scroll - (float) v * 24));
+        scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget - (float) v * 28));
         return true;
     }
 
@@ -543,7 +595,8 @@ public class PkMenuOverlay extends Screen {
         if (settingsFor != null || closingAt != 0) return false;
         if (chr >= ' ' && chr != 127 && query.length() < 32) {
             query.append(chr);
-            scroll = 0;
+            scroll = scrollTarget = 0;
+            focus = 0;
             refreshList();
             return true;
         }
@@ -566,7 +619,49 @@ public class PkMenuOverlay extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_F && hasControlDown()) { query.setLength(0); refreshList(); return true; }
+        if (settingsFor == null && !shown.isEmpty()) {
+            int f = focus;
+            switch (keyCode) {
+                case GLFW.GLFW_KEY_RIGHT -> f = f < 0 ? 0 : Math.min(shown.size() - 1, f + 1);
+                case GLFW.GLFW_KEY_LEFT -> f = f < 0 ? 0 : Math.max(0, f - 1);
+                case GLFW.GLFW_KEY_DOWN -> f = f < 0 ? 0 : Math.min(shown.size() - 1, f + cols);
+                case GLFW.GLFW_KEY_UP -> f = f < 0 ? 0 : Math.max(0, f - cols);
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
+                    if (f >= 0 && f < shown.size()) { shown.get(f).toggle(); click(); }
+                    return true;
+                }
+                default -> { }
+            }
+            if (f != focus) { focus = f; ensureVisible(f); return true; }
+        }
+        if (settingsFor == null && keyCode == GLFW.GLFW_KEY_TAB) {
+            Category[] cats = Category.values();
+            int i = (category.ordinal() + (hasShiftDown() ? cats.length - 1 : 1)) % cats.length;
+            category = lastCategory = cats[i];
+            query.setLength(0);
+            scroll = scrollTarget = 0;
+            focus = -1;
+            refreshList();
+            click();
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** Opens on a given category (pause menu "Cosmetics" button). */
+    public void showCategory(Category c) {
+        if (c == null) return;
+        category = lastCategory = c;
+        query.setLength(0);
+        scroll = scrollTarget = 0;
+        focus = -1;
+    }
+
+    /** Scrolls so the focused tile is inside the content area. */
+    private void ensureVisible(int i) {
+        int y = gridY + (i / cols) * (tileH + gap);
+        if (y - scrollTarget < contentY) scrollTarget = Math.max(0, y - contentY - 4);
+        else if (y + tileH - scrollTarget > contentY + contentH) scrollTarget = Math.min(maxScroll, y + tileH - contentY - contentH + 4);
     }
 
     /** DevShots only: open a module's settings panel. */

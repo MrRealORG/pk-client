@@ -11,6 +11,8 @@ import net.minecraft.client.option.KeyBinding;
  */
 public final class Zoom {
     public static KeyBinding key;
+    /** Toggle mode: zoom stays on until the key is pressed again. */
+    private static boolean toggled;
     private static float target = -1f;
     private static float current = 1f;
     private static long last = System.nanoTime();
@@ -19,7 +21,13 @@ public final class Zoom {
 
     public static boolean active() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        return PkConfig.get().zoom && key != null && key.isPressed() && mc.currentScreen == null && mc.player != null;
+        if (!PkConfig.get().zoom || key == null || mc.player == null) { toggled = false; return false; }
+        if (PkConfig.get().zoomToggle) {
+            while (key.wasPressed()) toggled = !toggled;
+            return toggled && mc.currentScreen == null;
+        }
+        toggled = false;
+        return key.isPressed() && mc.currentScreen == null;
     }
 
     private static float base() { return PkConfig.get().zoomLevel; }

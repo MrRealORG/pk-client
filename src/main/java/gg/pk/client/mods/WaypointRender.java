@@ -138,6 +138,7 @@ public final class WaypointRender {
         PkConfig c = PkConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!c.waypoints || !c.waypointLabels || !haveMatrices || mc.player == null || mc.world == null) return;
+        if (gg.pk.client.compat.ReplayCompat.loaded() && gg.pk.client.compat.ReplayCompat.inReplay()) return;   // your waypoints don't belong on a recording
         TextRenderer tr = mc.textRenderer;
         int gw = ctx.getScaledWindowWidth(), gh = ctx.getScaledWindowHeight();
         Vec3d eye = cam;

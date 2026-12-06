@@ -32,7 +32,14 @@
     "EntityStatusPkMixin",
     "ParticleLimitPkMixin",
     "ZoomMousePkMixin",
-    "HandledScreenPkMixin"
+    "HandledScreenPkMixin",
+    "WorldLookTimePkMixin",
+    "WorldLookWeatherPkMixin",
+    "ScoreboardPkMixin",
+    "BossBarPkMixin",
+    "OwnNametagPkMixin",
+    "LowShieldPkMixin",
+    "ChatHistoryPkMixin"
   ],
   "injectors": {
     "defaultRequire": 1

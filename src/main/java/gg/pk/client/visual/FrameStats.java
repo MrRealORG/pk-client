@@ -12,7 +12,13 @@ public final class FrameStats {
 
     private FrameStats() {}
 
+    private static long frames;
+
+    /** Number of frames finished so far (changes once per frame, at the end of MinecraftClient.render). */
+    public static long frameNumber() { return frames; }
+
     public static void onFrame() {
+        frames++;
         long now = System.nanoTime();
         if (last != 0) {
             long dt = now - last;
