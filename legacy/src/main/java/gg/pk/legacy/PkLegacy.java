@@ -6,6 +6,7 @@ import gg.pk.legacy.bridge.PkBridge;
 import gg.pk.legacy.bridge.Protocol;
 import gg.pk.legacy.bridge.SettingsSync;
 import gg.pk.legacy.config.PkConfig;
+import gg.pk.legacy.cosmetics.CosmeticEngine;
 import gg.pk.legacy.cosmetics.Cosmetics;
 import gg.pk.legacy.hud.Hud;
 import gg.pk.legacy.hud.Toasts;
@@ -204,7 +205,7 @@ public final class PkLegacy implements ClientModInitializer {
             if (c != null && c >= 0) coins = (long) c;
         } else if ("client.settings".equals(type)) {
             JsonObject s = Protocol.obj(o, "settings");
-            if (s != null) sync.onRemote(s);
+            if (s != null) { sync.onRemote(s); applyCosmetics(s); }
         } else if ("skin.apply.result".equals(type) || "account.switch.result".equals(type)) {
             boolean ok = Protocol.bool(o, "ok");
             String msg = Protocol.limit(Protocol.str(o, "message"), 80);
@@ -234,6 +235,38 @@ public final class PkLegacy implements ClientModInitializer {
             String msg = Protocol.limit(Protocol.str(o, "message"), 80);
             String forType = Protocol.str(o, "for");
             if (msg != null && forType != null && !"pk.players.lookup".equals(forType)) Toasts.show("PK Launcher", msg);
+        }
+    }
+
+    /** Cosmetics v2 from the launcher (client.settings module "cosmetics"): unlocks, per-slot colours, reduce. */
+    static void applyCosmetics(JsonObject s) {
+        JsonObject m = Protocol.obj(Protocol.obj(s, "modules"), "cosmetics");
+        JsonObject st = m == null ? null : Protocol.obj(m, "settings");
+        if (st == null) return;
+        PkConfig c = PkConfig.get();
+        if (st.has("owned") && st.get("owned").isJsonArray()) {
+            java.util.List<String> owned = new java.util.ArrayList<String>();
+            for (JsonElement e : st.getAsJsonArray("owned"))
+                if (e.isJsonPrimitive() && Cosmetics.get(e.getAsString()) != null && owned.size() < 256) owned.add(Cosmetics.get(e.getAsString()).id);
+            c.cosmeticOwned = owned;
+        }
+        JsonObject cols = Protocol.obj(st, "colors");
+        if (cols != null) {
+            Map<String, String> out = new LinkedHashMap<String, String>();
+            for (Map.Entry<String, JsonElement> e : cols.entrySet())
+                if (Cosmetics.Slot.byId(e.getKey()) != null && e.getValue().isJsonPrimitive() && CosmeticEngine.hex(e.getValue().getAsString(), -1) >= 0)
+                    out.put(e.getKey(), e.getValue().getAsString());
+            c.cosmeticColors = out;
+        }
+        if (st.has("reduced") && st.get("reduced").isJsonPrimitive()) c.cosmeticsReduced = st.get("reduced").getAsBoolean();
+        if (st.has("equipped") && st.get("equipped").isJsonObject()) {
+            Map<String, String> raw = new LinkedHashMap<String, String>();
+            for (Map.Entry<String, JsonElement> e : st.getAsJsonObject("equipped").entrySet())
+                if (e.getValue().isJsonPrimitive()) raw.put(e.getKey(), e.getValue().getAsString());
+            Map<String, String> clean = Cosmetics.sanitize(raw);
+            java.util.Iterator<Map.Entry<String, String>> it = clean.entrySet().iterator();
+            while (it.hasNext()) if (!Cosmetics.canWear(it.next().getValue(), c.cosmeticOwned)) it.remove();
+            c.cosmetics = clean;
         }
     }
 

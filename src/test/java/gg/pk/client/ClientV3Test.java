@@ -41,7 +41,12 @@ class ClientV3Test {
 
     @Test
     void tenOriginalCosmeticsNoCapes() {
-        assertEquals(10, Cosmetics.all().size());
+        // cosmetics v2 (round 2): the original ten keep their ids (rebuilt models) and are still free
+        assertTrue(Cosmetics.all().size() >= 25, "catalogue loaded: " + Cosmetics.all().size());
+        for (String id : new String[] {"top_hat", "frost_crown", "cat_ears", "headphones", "halo", "scarf", "backpack", "voxel_wings", "orbit", "cube_buddy"}) {
+            assertNotNull(Cosmetics.get(id), id);
+            assertTrue(Cosmetics.get(id).free(), id);
+        }
         Set<String> ids = new HashSet<>();
         for (Cosmetics.Cosmetic c : Cosmetics.all()) {
             assertTrue(c.id().matches("[a-z0-9_]+"), c.id());

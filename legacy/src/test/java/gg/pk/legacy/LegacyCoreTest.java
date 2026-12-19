@@ -151,7 +151,16 @@ class LegacyCoreTest {
 
     @Test
     void cosmeticsRules() {
-        assertEquals(10, Cosmetics.all().size());
+        assertEquals(29, Cosmetics.all().size());           // cosmetics v2: shared catalogue, original ten kept
+        for (String id : new String[] {"top_hat", "frost_crown", "cat_ears", "headphones", "halo", "scarf", "backpack", "voxel_wings", "orbit", "cube_buddy"})
+            assertTrue(Cosmetics.get(id) != null && Cosmetics.get(id).free(), id);
+        assertFalse(Cosmetics.canWear("mini_dragon", new java.util.ArrayList<String>()));
+        assertTrue(Cosmetics.canWear("mini_dragon", java.util.Arrays.asList("mini_dragon")));
+        for (gg.pk.legacy.cosmetics.CosmeticEngine.Item it : gg.pk.legacy.cosmetics.CosmeticEngine.catalog().items) {
+            gg.pk.legacy.cosmetics.CosmeticEngine.Ctx x = new gg.pk.legacy.cosmetics.CosmeticEngine.Ctx();
+            x.t = 37.5f; x.walk = 0.6f; x.effAge = 20f;
+            assertTrue(gg.pk.legacy.cosmetics.CosmeticEngine.quadCount(it, x) > 0, it.id);
+        }
         Map<String, String> slots = new LinkedHashMap<String, String>();
         assertTrue(Cosmetics.equip(slots, "top_hat"));
         assertTrue(Cosmetics.equip(slots, "cat_ears"));    // same slot replaces

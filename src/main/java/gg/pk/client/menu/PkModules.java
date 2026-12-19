@@ -438,13 +438,16 @@ public final class PkModules {
                 () -> c().cosmetics, v -> { c().cosmetics = v; gg.pk.client.cosmetics.CosmeticState.publish(); },
                 List.of(tog("Show other players' cosmetics", () -> c().cosmeticsOthers, v -> { c().cosmeticsOthers = v; gg.pk.client.cosmetics.CosmeticState.publish(); }),
                         tog("Hide head items under a helmet", () -> c().cosmeticsHideWithHelmet, v -> c().cosmeticsHideWithHelmet = v),
-                        choice("Colour", HUD_ACCENTS, HUD_ACCENT_NAMES, () -> c().cosmeticColor.toUpperCase(java.util.Locale.ROOT),
+                        tog("Reduce cosmetics (no particles)", () -> c().cosmeticsReduced, v -> { c().cosmeticsReduced = v; gg.pk.client.cosmetics.CosmeticState.publish(); }),
+                        choice("Colour", COS_COLOURS, COS_COLOUR_NAMES, () -> c().cosmeticColor.toUpperCase(java.util.Locale.ROOT),
                                 v -> { c().cosmeticColor = v; gg.pk.client.cosmetics.CosmeticState.publish(); })), null,
-                "Others see them only with PK Client"));
+                "Others see them only with PK Client. Per-item colours, outfits and unlocks: PK Launcher > Lobby > Wearables"));
         for (gg.pk.client.cosmetics.Cosmetics.Cosmetic cos : gg.pk.client.cosmetics.Cosmetics.all()) {
             String id = cos.id();
-            r.add(new Module("cos_" + id, cos.name(), cos.about() + " (" + cos.slot().label + ")", Category.COSMETICS, cos.icon(),
-                    "cosmetic " + cos.slot().label.toLowerCase(java.util.Locale.ROOT),
+            String lock = cos.free() ? "" : " · " + Character.toUpperCase(cos.rarity().charAt(0)) + cos.rarity().substring(1)
+                    + (gg.pk.client.cosmetics.CosmeticState.canWear(id) ? "" : " · unlock in PK Launcher");
+            r.add(new Module("cos_" + id, cos.name(), cos.about() + " (" + cos.slot().label + ")" + lock, Category.COSMETICS, cos.icon(),
+                    "cosmetic " + cos.slot().label.toLowerCase(java.util.Locale.ROOT) + " " + cos.rarity(),
                     () -> c().cosmetics && gg.pk.client.cosmetics.Cosmetics.worn(c().cosmeticSlots, id),
                     v -> gg.pk.client.cosmetics.CosmeticState.set(id, v),
                     List.of(), null, "One per slot: " + cos.slot().label));
@@ -452,7 +455,11 @@ public final class PkModules {
         return r;
     }
 
-    /** HUD / cosmetic accents. Indigo first; no gold. */
+    /** Cosmetic colour: "" keeps each item's own PK colours. */
+    private static final List<String> COS_COLOURS = List.of("", "#E0303B", "#1D1B22", "#F2EFE8", "#7C83F7", "#35C3F3", "#2FA35A", "#FF5FA2");
+    private static final List<String> COS_COLOUR_NAMES = List.of("Item colours", "PK Red", "Obsidian", "Bone", "Indigo", "Sky", "Green", "Pink");
+
+    /** HUD accents. Indigo first; no gold. */
     private static final List<String> HUD_ACCENTS = List.of("#7C83F7", "#A5ABFF", "#F3F1EE", "#35C3F3", "#2FA35A", "#F2333F", "#FF5FA2");
     private static final List<String> HUD_ACCENT_NAMES = List.of("Indigo", "Soft indigo", "White", "Sky", "Emerald", "PK red", "Rose");
 
