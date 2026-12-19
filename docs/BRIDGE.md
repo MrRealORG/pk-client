@@ -170,10 +170,12 @@ share one settings object. Either side may change it; the other side applies it 
   "cosmeticColors": { "back": "#ff0000" } }
 ```
 
-- `cosmetics`: slot → id. Slots `head`, `above`, `neck`, `back`, `aura`, `pet`; ids `top_hat`,
-  `frost_crown`, `cat_ears`, `headphones` (head), `halo` (above), `scarf` (neck), `backpack`,
-  `voxel_wings` (back), `orbit` (aura), `cube_buddy` (pet). Always an object (empty = nothing worn).
-- `cosmeticColor`: the player's default colour (`#rrggbb`) or null (PK indigo `#7c83f7`).
+- `cosmetics`: slot → id. Cosmetics v2 (round 2): slots `head`, `above`, `neck`, `back`, `aura`,
+  `trail`, `pet` (companion), `effect` (emote effect); 29 ids from the shared catalogue
+  (`pk-cosmetics.json`, source pk-backend `tools/cosmetics/catalog-src.mjs`). The original ten keep
+  their ids (`top_hat`, `frost_crown`, `cat_ears`, `headphones`, `halo`, `scarf`, `backpack`,
+  `voxel_wings`, `orbit`, `cube_buddy`) with rebuilt models. Always an object (empty = nothing worn).
+- `cosmeticColor`: one colour for every worn piece (`#rrggbb`) or null (each item's own PK colours).
 - `cosmeticColors`: per-slot colours, only for slots that have one; they win over `cosmeticColor`.
 - Visual only, drawn by PK Client for PK Client players; no capes, no hitbox or gameplay change.
 
@@ -182,6 +184,13 @@ share one settings object. Either side may change it; the other side applies it 
 announces the features, `cosmetics.equip` / `cosmetics.set`. The launcher window keeps the latest set
 and saves it to the PK backend (debounced ~1 s, only when it changed). Other players see it the next
 time their launcher asks about you (≤ 90 s launcher cache + ≤ 20 s backend cache).
+
+**Cosmetics v2 (Lobby › Wear)**: the launcher's locker can also change the set. It sends the module
+back in `client.settings` with `settings.equipped`, `settings.colors {slot: "#rrggbb"}` (per-slot
+tint), `settings.color` (`""` = item colours), `settings.owned` (priced ids you unlocked with PK Coins;
+free ids need no entry), `settings.reduced` (Reduce cosmetics: no particles) and `settings.showOthers`.
+PK Client takes it, drops any priced piece that is not in `owned`, and refuses to equip locked pieces
+from the PK Menu. The backend refuses a priced id you don't own (`403 cosmetic_locked`).
 
 `features` in `hello.ok`: `profile`, `skin.get`, `skin.apply`, `account.list`, `account.switch`,
 `theme`, `news`, `quickjoin`, `coins`, `game.status`, `party`, `voice.control`, `party.chat`, and in
