@@ -209,8 +209,16 @@ public final class PkConfig {
     public boolean cosmeticsOthers = true;
     /** Hide head cosmetics while a helmet or head item is worn. */
     public boolean cosmeticsHideWithHelmet = true;
-    /** Cosmetic colour as #RRGGBB. */
-    public String cosmeticColor = "#7C83F7";
+    /** Colour for every worn piece as #RRGGBB, or "" = each item's own PK colours (cosmetics v2). */
+    public String cosmeticColor = "";
+    /** Per-slot colour (slot -> #RRGGBB), wins over {@link #cosmeticColor}. Set in PK Launcher's locker. */
+    public java.util.Map<String, String> cosmeticColors = new java.util.HashMap<>();
+    /** Priced cosmetics you unlocked (ids), sent by PK Launcher. Free ones need no entry. */
+    public java.util.List<String> cosmeticOwned = new java.util.ArrayList<>();
+    /** Reduce cosmetics: no particles and far detail everywhere (low-end PCs, recording). */
+    public boolean cosmeticsReduced = false;
+    /** Set once the v1 default colour (indigo) was moved to "" so v2 items keep their own colours. */
+    public boolean cosmeticsV2 = false;
     /** Time changer: client-side time of day (the server's time is untouched). */
     public boolean timeChanger = false;
     public int timeOfDay = 6000;   // 0..23999 ticks
@@ -397,7 +405,15 @@ public final class PkConfig {
             if (gg.pk.client.cosmetics.Cosmetics.validEquip(e.getKey(), e.getValue())) slots.put(e.getKey(), e.getValue());
         }
         cosmeticSlots = slots;
-        if (cosmeticColor == null || gg.pk.client.util.Colors.parseHex(cosmeticColor) == null) cosmeticColor = "#7C83F7";
+        if (!cosmeticsV2) { if ("#7C83F7".equalsIgnoreCase(cosmeticColor)) cosmeticColor = ""; cosmeticsV2 = true; }
+        if (cosmeticColor == null || (!cosmeticColor.isEmpty() && gg.pk.client.util.Colors.parseHex(cosmeticColor) == null)) cosmeticColor = "";
+        java.util.Map<String, String> cols = new java.util.HashMap<>();
+        if (cosmeticColors != null) for (var e : cosmeticColors.entrySet())
+            if (e.getKey() != null && gg.pk.client.cosmetics.Cosmetics.Slot.byId(e.getKey()) != null && e.getValue() != null && gg.pk.client.util.Colors.parseHex(e.getValue()) != null) cols.put(e.getKey(), e.getValue());
+        cosmeticColors = cols;
+        java.util.List<String> owned = new java.util.ArrayList<>();
+        if (cosmeticOwned != null) for (String id : cosmeticOwned) if (gg.pk.client.cosmetics.Cosmetics.get(id) != null && !owned.contains(id) && owned.size() < 256) owned.add(id);
+        cosmeticOwned = owned;
         timeOfDay = clamp(timeOfDay, 0, 23999);
         if (!"rain".equals(weather) && !"thunder".equals(weather)) weather = "clear";
         scoreboardScale = clamp(scoreboardScale, 50, 150);
