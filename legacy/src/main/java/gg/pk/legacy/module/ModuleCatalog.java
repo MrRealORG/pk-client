@@ -198,13 +198,15 @@ public final class ModuleCatalog {
 
         // ---------------------------------------------------------------- cosmetics (10 original, no capes)
         for (final Cosmetics.Cosmetic cos : Cosmetics.all()) {
-            r.add(new Module("cos_" + cos.id, cos.name, cos.about + " (" + cos.slot.label + ")", Category.COSMETICS, cos.icon,
-                    "cosmetic " + cos.slot.label.toLowerCase(),
+            String lock = cos.free() ? "" : " - " + cos.rarity + ", unlock in PK Launcher";
+            r.add(new Module("cos_" + cos.id, cos.name, cos.about + " (" + cos.slot.label + ")" + lock, Category.COSMETICS, cos.icon,
+                    "cosmetic " + cos.slot.label.toLowerCase() + " " + cos.rarity,
                     new Bool() { public boolean get() { return Cosmetics.worn(c().cosmetics, cos.id); } },
                     new SetBool() { public void set(boolean v) {
+                        if (v && !Cosmetics.canWear(cos.id, c().cosmeticOwned)) return;
                         if (v) Cosmetics.equip(c().cosmetics, cos.id); else Cosmetics.unequip(c().cosmetics, cos.id);
-                    } }, list(colourChoice("Colour", new Str() { public String get() { return c().cosmeticColor; } },
-                            new SetStr() { public void set(String v) { c().cosmeticColor = v; } })), null));
+                    } }, list(colourChoice("Colour", new Str() { public String get() { String v = c().cosmeticColors.get(cos.slot.id); return v == null ? c().cosmeticColor : v; } },
+                            new SetStr() { public void set(String v) { c().cosmeticColors.put(cos.slot.id, v); } })), null));
         }
         r.add(new Module("cosmetics", "Cosmetic Options", "Hide head items under a helmet; show other PK players' cosmetics.",
                 Category.COSMETICS, "gear", "helmet others", alwaysOn(), noop(),

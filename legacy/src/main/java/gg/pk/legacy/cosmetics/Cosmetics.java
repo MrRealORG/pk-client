@@ -8,16 +8,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The ten original PK cosmetics (same set as the 1.21 client): simple shapes defined in code, no Mojang or
- * third-party art, no capes. Purely a look: no gameplay effect, no hitbox change, never drawn through walls.
- * Pure Java so the equip rules are unit-tested.
+ * The PK cosmetics catalogue v2 (same 29 items as the 1.21 client), read from the shared pk-cosmetics.json through
+ * {@link CosmeticEngine}. PK's own models and pixels, no Mojang or third-party art, no capes. Purely a look: no
+ * gameplay effect, no hitbox change, never drawn through walls. The original ten keep their ids. Priced items are
+ * unlocked in PK Launcher (owned list from client.settings). Pure Java so the equip rules are unit-tested.
  */
 public final class Cosmetics {
     private Cosmetics() {}
 
     public enum Slot {
         HEAD("head", "Head"), ABOVE("above", "Above head"), NECK("neck", "Neck"), BACK("back", "Back"),
-        AURA("aura", "Aura"), PET("pet", "Pet");
+        AURA("aura", "Aura"), TRAIL("trail", "Trail"), PET("pet", "Companion"), EFFECT("effect", "Emote effect");
         public final String id, label;
         Slot(String id, String label) { this.id = id; this.label = label; }
         public static Slot byId(String id) {
@@ -27,30 +28,31 @@ public final class Cosmetics {
     }
 
     public static final class Cosmetic {
-        public final String id, name, about, icon;
+        public final String id, name, about, icon, rarity;
         public final Slot slot;
-        Cosmetic(String id, String name, String about, Slot slot, String icon) {
-            this.id = id; this.name = name; this.about = about; this.slot = slot; this.icon = icon;
+        public final int price;
+        Cosmetic(String id, String name, String about, Slot slot, String icon, String rarity, int price) {
+            this.id = id; this.name = name; this.about = about; this.slot = slot; this.icon = icon; this.rarity = rarity; this.price = price;
         }
+        public boolean free() { return price <= 0; }
     }
 
     private static final Map<String, Cosmetic> BY_ID = new LinkedHashMap<String, Cosmetic>();
 
-    private static void add(String id, String name, String about, Slot slot, String icon) {
-        BY_ID.put(id, new Cosmetic(id, name, about, slot, icon));
+    static {
+        for (CosmeticEngine.Item it : CosmeticEngine.catalog().items) {
+            Slot s = Slot.byId(it.slot);
+            if (s == null) continue;
+            String icon = s == Slot.HEAD ? "star" : s == Slot.ABOVE ? "fullbright" : s == Slot.NECK ? "themes" : s == Slot.BACK ? "freelook"
+                    : s == Slot.AURA ? "world" : s == Slot.TRAIL ? "speed" : s == Slot.PET ? "pk" : "party";
+            BY_ID.put(it.id, new Cosmetic(it.id, it.name, it.about, s, icon, it.rarity, it.price));
+        }
     }
 
-    static {
-        add("top_hat", "Top Hat", "A tall hat with a colour band", Slot.HEAD, "star");
-        add("frost_crown", "Frost Crown", "Pale crown with coloured gems", Slot.HEAD, "star");
-        add("cat_ears", "Cat Ears", "Two soft ears", Slot.HEAD, "party");
-        add("headphones", "Headphones", "Studio headphones", Slot.HEAD, "keysounds");
-        add("halo", "Halo", "A turning ring of light above your head", Slot.ABOVE, "fullbright");
-        add("scarf", "Scarf", "A knitted scarf with a hanging end", Slot.NECK, "themes");
-        add("backpack", "Backpack", "Explorer pack with a pocket", Slot.BACK, "items");
-        add("voxel_wings", "Voxel Wings", "Blocky wings that flap gently (not a cape)", Slot.BACK, "freelook");
-        add("orbit", "Orbit", "Three small cubes circling you", Slot.AURA, "world");
-        add("cube_buddy", "Cube Buddy", "A little floating cube friend", Slot.PET, "pk");
+    /** Free items, and priced items unlocked in PK Launcher. */
+    public static boolean canWear(String id, java.util.Collection<String> owned) {
+        Cosmetic c = get(id);
+        return c != null && (c.free() || (owned != null && owned.contains(c.id)));
     }
 
     public static List<Cosmetic> all() { return Collections.unmodifiableList(new ArrayList<Cosmetic>(BY_ID.values())); }

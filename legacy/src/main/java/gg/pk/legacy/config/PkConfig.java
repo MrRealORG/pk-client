@@ -85,9 +85,13 @@ public final class PkConfig {
     public boolean waypointBeams = true;
     public List<Waypoint> waypointList = new ArrayList<Waypoint>();
 
-    // ---- cosmetics (10 original, code-built; no capes)
+    // ---- cosmetics v2 (shared catalogue; no capes)
     public Map<String, String> cosmetics = new LinkedHashMap<String, String>();   // slot -> id
-    public String cosmeticColor = "#7C83F7";
+    public String cosmeticColor = "";                                             // "" = each item's own colours
+    public Map<String, String> cosmeticColors = new LinkedHashMap<String, String>(); // slot -> #RRGGBB
+    public List<String> cosmeticOwned = new ArrayList<String>();                  // priced items unlocked in PK Launcher
+    public boolean cosmeticsReduced = false;                                      // no particles
+    public boolean cosmeticsV2 = false;
     public boolean cosmeticsHideWithHelmet = true;
     public boolean cosmeticsShowOthers = true;
 
@@ -153,6 +157,10 @@ public final class PkConfig {
         if (crosshairStyle == null) crosshairStyle = new Crosshair();
         if (waypointList == null) waypointList = new ArrayList<Waypoint>();
         if (cosmetics == null) cosmetics = new LinkedHashMap<String, String>();
+        if (cosmeticColors == null) cosmeticColors = new LinkedHashMap<String, String>();
+        if (cosmeticOwned == null) cosmeticOwned = new ArrayList<String>();
+        if (!cosmeticsV2) { if ("#7C83F7".equalsIgnoreCase(cosmeticColor)) cosmeticColor = ""; cosmeticsV2 = true; }
+        if (cosmeticColor == null) cosmeticColor = "";
         if (favourites == null) favourites = new ArrayList<String>();
     }
 
