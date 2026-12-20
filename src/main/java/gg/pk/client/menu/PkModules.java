@@ -433,6 +433,57 @@ public final class PkModules {
                 List.of(sl("Clip length", 10, 120, 5, " s", () -> c().clipSeconds, v -> c().clipSeconds = v)), null,
                 "Needs PK Launcher with Studio's replay buffer on"));
 
+        // ---- client r3: performance, sharing and safety nets (all client-side, fair on every server)
+        r.add(m("dynamicfps", "Dynamic FPS", "Fewer frames when the game is in the background or idle", Category.UTILITY, "fps",
+                "performance battery background unfocused afk minimised minimized idle volume mute",
+                () -> c().dynamicFps, v -> c().dynamicFps = v,
+                List.of(sl("In the background", 5, 120, 5, " FPS", () -> c().unfocusedFps, v -> c().unfocusedFps = v),
+                        sl("Minimised", 1, 30, 1, " FPS", () -> c().minimizedFps, v -> c().minimizedFps = v),
+                        tog("Slow down when idle", () -> c().afkFps, v -> c().afkFps = v),
+                        sl("Idle after", 1, 15, 1, " min", () -> c().afkMinutes, v -> c().afkMinutes = v),
+                        sl("Idle FPS", 5, 60, 5, " FPS", () -> c().afkFpsCap, v -> c().afkFpsCap = v),
+                        sl("Volume in the background", 0, 100, 10, "%", () -> c().unfocusedVolume, v -> c().unfocusedVolume = v)), null,
+                "Only lowers frames; the game keeps running normally"));
+        r.add(m("entitycull", "Entity Culling", "Skip drawing far items, stands, frames and mobs", Category.VISUAL, "particles",
+                "performance fps entity culling render distance items armor stand item frame painting mobs xp arrows",
+                () -> c().entityCull, v -> c().entityCull = v,
+                List.of(sl("Dropped items", 8, 128, 8, " blocks", () -> c().cullItems, v -> c().cullItems = v),
+                        sl("Armour stands", 8, 128, 8, " blocks", () -> c().cullArmorStands, v -> c().cullArmorStands = v),
+                        sl("Item frames, paintings", 8, 128, 8, " blocks", () -> c().cullFrames, v -> c().cullFrames = v),
+                        sl("Mobs and animals", 8, 128, 8, " blocks", () -> c().cullMobs, v -> c().cullMobs = v),
+                        sl("XP orbs and arrows", 8, 128, 8, " blocks", () -> c().cullOther, v -> c().cullOther = v)), null,
+                "Look only. Players are never hidden; 128 = never cull"));
+        r.add(m("screenshotshare", "Screenshot Share", "Send F2 screenshots to PK Launcher", Category.UTILITY, "screenshots",
+                "screenshot share upload send launcher gallery f2 pkshare",
+                () -> c().screenshotShare, v -> c().screenshotShare = v,
+                List.of(tog("Send every screenshot automatically", () -> c().screenshotAutoShare, v -> c().screenshotAutoShare = v)), null,
+                "Needs PK Launcher with screenshot sharing; files never leave your PC from the game"));
+        r.add(m("durability", "Durability Alert", "Warns when a tool or armour piece runs low", Category.COMBAT, "armor",
+                "durability warning break tool pickaxe sword armour armor low alert",
+                () -> c().durabilityAlert, v -> c().durabilityAlert = v,
+                List.of(sl("Warn at", 1, 50, 1, "%", () -> c().durabilityAlertAt, v -> c().durabilityAlertAt = v),
+                        tog("Play a sound", () -> c().durabilityAlertSound, v -> c().durabilityAlertSound = v)), null, null));
+        r.add(m("reconnect", "Reconnect", "Reconnect button when a server drops you", Category.UTILITY, "server",
+                "reconnect rejoin disconnect auto lost connection timeout",
+                () -> c().reconnectButton, v -> c().reconnectButton = v,
+                List.of(tog("Reconnect automatically", () -> c().autoReconnect, v -> c().autoReconnect = v),
+                        sl("Wait before trying", 3, 30, 1, " s", () -> c().autoReconnectSeconds, v -> c().autoReconnectSeconds = v)), null,
+                "Auto: 3 tries at most, never after a ban, whitelist or kick"));
+        r.add(m("coordshare", "Share Coordinates", "Your position into chat or the clipboard", Category.WORLD, "coords",
+                "coordinates share position xyz chat clipboard copy pkcoords",
+                () -> c().coordShare, v -> c().coordShare = v,
+                List.of(choice("Puts them", List.of("chat", "clipboard"), List.of("In the chat box", "On the clipboard"),
+                        () -> c().coordShareMode, v -> c().coordShareMode = v)), null,
+                "Bind a key in Controls, or type /pkcoords. Never sends by itself"));
+        r.add(m("session", "Session Time", "How long you've been in this world", Category.HUD, "clock", "playtime session timer",
+                () -> c().hudSession, v -> c().hudSession = v, hudBox(), HUD_EDITOR, null));
+        r.add(m("sprintstatus", "Sprint Status", "Shows when sprint or sneak is toggled", Category.HUD, "togglesprint",
+                "toggle sprint sneak status indicator",
+                () -> c().hudSprint, v -> c().hudSprint = v, hudBox(), HUD_EDITOR, null));
+        r.add(m("menustyle", "Settings List", "Right Shift opens the compact settings list", Category.UTILITY, "gear",
+                "menu settings list compact tiles right shift",
+                () -> "settings".equals(c().menuOpens), v -> c().menuOpens = v ? "settings" : "tiles", List.of(), null, null));
+
         // ---- Cosmetics: PK's own 3D pieces, look only, visible to PK Client players. No capes.
         r.add(m("cosmetics", "Cosmetics", "Show cosmetics, others', colour", Category.COSMETICS, "star", "cosmetic wardrobe hat wings pet halo",
                 () -> c().cosmetics, v -> { c().cosmetics = v; gg.pk.client.cosmetics.CosmeticState.publish(); },

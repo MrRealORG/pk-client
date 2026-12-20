@@ -40,6 +40,9 @@ public final class PkClient implements ClientModInitializer {
     public static KeyBinding waypointAddKey;
     public static KeyBinding emoteKey;
     public static KeyBinding clipKey;
+    public static KeyBinding shareKey;
+    public static KeyBinding coordsKey;
+    public static KeyBinding settingsKey;
     private static PkBridge bridge;
     private static List<BridgeMessages.NewsItem> news = List.of();
     private static List<BridgeMessages.QuickJoin> launcherServers = List.of();
@@ -79,6 +82,13 @@ public final class PkClient implements ClientModInitializer {
                 "key.pk-client.emotes", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.pk-client"));
         clipKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.pk-client.clip", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_F8, "key.categories.pk-client"));
+        // client r3: screenshot share, coordinate share, settings list (unbound by default, so nothing clashes)
+        shareKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.share", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.pk-client"));
+        coordsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.coords", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.pk-client"));
+        settingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.pk-client.settings", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.pk-client"));
 
         // Combo and reach (display only): measured when you hit something.
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, world, hand, target, hit) -> {
@@ -96,6 +106,7 @@ public final class PkClient implements ClientModInitializer {
             gg.pk.client.mods.WaypointRender.renderHud(ctx);
             gg.pk.client.hud.PkHud.render(ctx);
             gg.pk.client.minimap.Minimap.render(ctx);
+            gg.pk.client.mods.DurabilityAlert.render(ctx);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             gg.pk.client.mods.Totems.tick(client);
@@ -106,6 +117,14 @@ public final class PkClient implements ClientModInitializer {
             gg.pk.client.emotes.EmoteState.tick(client);
             gg.pk.client.oldanim.OldAnim.tick(client);
             gg.pk.client.minimap.Minimap.tick(client);
+            gg.pk.client.perf.DynamicFps.tick(client);
+            gg.pk.client.mods.DurabilityAlert.tick(client);
+            gg.pk.client.hud.SessionClock.tick(sessionKey(client), System.currentTimeMillis());
+            while (shareKey.wasPressed()) gg.pk.client.share.ScreenshotShare.shareLast();
+            while (coordsKey.wasPressed()) { if (client.currentScreen == null) gg.pk.client.mods.CoordShare.press(client); }
+            while (settingsKey.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new gg.pk.client.screen.PkSettingsScreen(null));
+            }
             while (emoteKey.wasPressed()) {
                 if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.EmoteWheelScreen(emoteKey));
             }
@@ -124,7 +143,8 @@ public final class PkClient implements ClientModInitializer {
                 if (client.currentScreen == null && client.player != null) client.setScreen(new gg.pk.client.screen.HudEditorScreen(null));
             }
             while (menuKey.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new gg.pk.client.menu.PkMenuOverlay(null));
+                if (client.currentScreen == null) client.setScreen("settings".equals(PkConfig.get().menuOpens)
+                        ? new gg.pk.client.screen.PkSettingsScreen(null) : new gg.pk.client.menu.PkMenuOverlay(null));
             }
             // Tell PK Launcher where the player is (server, real FPS) every 10 s while connected.
             if (++statusTicks >= 200) {
@@ -256,6 +276,9 @@ public final class PkClient implements ClientModInitializer {
         gg.pk.client.emotes.EmoteState.init();   // v4: emotes shared through the launcher (feature "emotes")
         gg.pk.client.clip.QuickClip.init();      // v4: Studio clip hotkey (feature "studio.clip")
         gg.pk.client.minimap.Minimap.init();     // v4: mini-map + server "no mini-map" signals
+        gg.pk.client.share.ScreenshotShare.init();   // r3: screenshot share (feature "screenshot.share")
+        gg.pk.client.net.Reconnect.init();           // r3: reconnect button / auto reconnect
+        registerCommands();
         // PK cosmetics: one feature layer on every player renderer (look only, see cosmetics/CosmeticRenderer)
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, ctx) -> {
             if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer pr)
@@ -275,6 +298,34 @@ public final class PkClient implements ClientModInitializer {
         });
         gg.pk.client.menu.MenuInit.init();   // PK Menu v2: menu, modules, first launch (feat/menu-v2)
         LOG.info("PK Client {} ready", version());
+    }
+
+    /** Client-only commands (never sent to the server): /pkshare, /pkcoords, /pksettings. */
+    private static void registerCommands() {
+        net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
+            dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("pkshare").executes(ctx -> {
+                MinecraftClient.getInstance().send(gg.pk.client.share.ScreenshotShare::shareLast);
+                return 1;
+            }));
+            dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("pkcoords").executes(ctx -> {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                mc.send(() -> gg.pk.client.mods.CoordShare.press(mc, "clipboard"));
+                return 1;
+            }));
+            dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.literal("pksettings").executes(ctx -> {
+                MinecraftClient mc = MinecraftClient.getInstance();
+                mc.send(() -> mc.setScreen(new gg.pk.client.screen.PkSettingsScreen(null)));
+                return 1;
+            }));
+        });
+    }
+
+    /** Key for the Session HUD timer: the server address or the singleplayer world, null in menus. */
+    private static String sessionKey(MinecraftClient mc) {
+        if (mc.world == null || mc.player == null) return null;
+        if (mc.isInSingleplayer() && mc.getServer() != null) return "sp:" + mc.getServer().getSaveProperties().getLevelName();
+        var e = mc.getCurrentServerEntry();
+        return e != null ? "mp:" + e.address : "world";
     }
 
     public static PkBridge bridge() { return bridge; }

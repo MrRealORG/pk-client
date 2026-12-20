@@ -87,6 +87,23 @@ public enum HudElement {
             return preview ? placeholder("IP", "on servers") : null;
         }
     },
+    SESSION("session", "Session time", c -> c.hudSession, (c, v) -> c.hudSession = v) {
+        @Override String[] text(MinecraftClient mc, boolean preview) {
+            long ms = SessionClock.sinceMs(System.currentTimeMillis());
+            if (ms < 0) return preview ? placeholder("Session", "in a world") : null;
+            return pair("Session", SessionClock.format(ms));
+        }
+    },
+    SPRINT("sprint", "Sprint and sneak status", c -> c.hudSprint, (c, v) -> c.hudSprint = v) {
+        @Override String[] text(MinecraftClient mc, boolean preview) {
+            ClientPlayerEntity p = mc.player;
+            if (p == null) return preview ? placeholder("Sprint", "toggled") : null;
+            boolean sprintToggle = mc.options.getSprintToggled().getValue(), sneakToggle = mc.options.getSneakToggled().getValue();
+            if (p.isSneaking()) return pair("Sneak", sneakToggle && mc.options.sneakKey.isPressed() ? "toggled" : "held");
+            if (p.isSprinting()) return pair("Sprint", sprintToggle && mc.options.sprintKey.isPressed() ? "toggled" : "on");
+            return preview ? placeholder("Sprint", "toggled") : null;
+        }
+    },
     COMBO("combo", "Combo counter", c -> c.hudCombo, (c, v) -> c.hudCombo = v) {
         @Override String[] text(MinecraftClient mc, boolean preview) {
             int n = Combat.combo(System.currentTimeMillis());

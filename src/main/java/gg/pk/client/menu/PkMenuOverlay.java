@@ -196,9 +196,13 @@ public class PkMenuOverlay extends Screen {
         int ex = cx - 6 - editHudW(tr);
         boolean hotE = in(mx, my, ex, y + 4, editHudW(tr), 22);
         Pixel.button(ctx, tr, ex, y + 4, editHudW(tr), 22, "EDIT HUD", false, hotE, false, true);
+        // r3: switch to the compact settings list
+        int lx2 = ex - 6 - listW(tr);
+        boolean hotL = in(mx, my, lx2, y + 4, listW(tr), 22);
+        Pixel.button(ctx, tr, lx2, y + 4, listW(tr), 22, "LIST", false, hotL, false, true);
         String st = PkLink.connected() ? "PK CONNECTED" : "OFFLINE";
         int sw = Pixel.chipWidth(tr, st) + 10;
-        int sx = ex - 8 - sw;
+        int sx = lx2 - 8 - sw;
         if (sx > searchX() + searchW(tr) + 6) {
             Pixel.bevel(ctx, sx, y + 9, sw, 13, PkLink.connected() ? 0xFF1E5A36 : Pixel.PANEL_HI, true);
             Pixel.rect(ctx, sx + 4, y + 14, 4, 4, PkLink.connected() ? Pixel.GREEN : Pixel.MUTED);
@@ -218,8 +222,9 @@ public class PkMenuOverlay extends Screen {
     }
 
     private int editHudW(TextRenderer tr) { return PkFont.blockWidth(tr, "EDIT HUD") + 14; }
+    private int listW(TextRenderer tr) { return PkFont.blockWidth(tr, "LIST") + 14; }
     private int searchX() { return contentX; }
-    private int searchW(TextRenderer tr) { return Math.max(80, Math.min(200, width - contentX - railX - 22 - 12 - editHudW(tr) - 120)); }
+    private int searchW(TextRenderer tr) { return Math.max(80, Math.min(200, width - contentX - railX - 22 - 12 - editHudW(tr) - 6 - listW(tr) - 120)); }
 
     private void renderRail(DrawContext ctx, TextRenderer tr, int mx, int my) {
         int y0 = contentY;
@@ -527,6 +532,14 @@ public class PkMenuOverlay extends Screen {
         if (in(mx, my, width - railX - 22, y + 4, 22, 22)) { click(); close(); return true; }
         int ex = width - railX - 22 - 6 - editHudW(textRenderer);
         if (in(mx, my, ex, y + 4, editHudW(textRenderer), 22)) { click(); openHudEditor(); return true; }
+        int lx2 = ex - 6 - listW(textRenderer);
+        if (in(mx, my, lx2, y + 4, listW(textRenderer), 22)) {
+            click();
+            PkConfig.get().menuOpens = "settings";
+            PkConfig.save();
+            if (client != null) client.setScreen(new gg.pk.client.screen.PkSettingsScreen(parent));
+            return true;
+        }
         // rail
         Category[] cats = Category.values();
         int rowH = compact ? 24 : 22;
