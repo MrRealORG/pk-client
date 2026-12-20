@@ -30,7 +30,7 @@ class CosmeticsV2Test {
     @Test
     void catalogueLoadsWithKnownSlotsRaritiesAndNoCapes() {
         CosmeticEngine.Catalog cat = CosmeticEngine.catalog();
-        assertEquals(29, cat.items.size());
+        assertEquals(32, cat.items.size());
         assertEquals(SLOTS, cat.slots);
         Set<String> ids = new HashSet<>();
         int animated = 0;
@@ -96,18 +96,65 @@ class CosmeticsV2Test {
         }
         List<String> bad = new ArrayList<>();
         for (CosmeticEngine.Item it : CosmeticEngine.catalog().items) {
-            for (String mode : List.of("near", "far")) {
+            for (String mode : List.of("near", "far", "alt")) {
                 JsonObject want = fx.getAsJsonObject(it.id + ":" + mode);
-                CosmeticEngine.Ctx c = "near".equals(mode) ? ctx(37.5f, 0.6f, 20f, false) : ctx(81.25f, 0f, 44f, true);
+                assertNotNull(want, it.id + ":" + mode);
+                CosmeticEngine.Ctx c = "near".equals(mode) ? ctx(37.5f, 0.6f, 20f, false) : "far".equals(mode) ? ctx(81.25f, 0f, 44f, true) : ctx(70.3f, 0.3f, 30f, false);
                 final int[] q = {0};
+                final long[] ms = {0};
                 final double[] sum = {0};
-                CosmeticEngine.render(it, c, (v, nx, ny, nz, rgb, m, g) -> { q[0]++; for (int i = 0; i < 12; i++) sum[0] += v[i] * ((i % 3) + 1); });
+                CosmeticEngine.render(it, c, (v, nx, ny, nz, rgb, m, g) -> { q[0]++; ms[0] += m; for (int i = 0; i < 12; i++) sum[0] += v[i] * ((i % 3) + 1); });
                 double ws = want.get("sum").getAsDouble();
                 if (q[0] != want.get("quads").getAsInt() || Math.abs(sum[0] - ws) > Math.max(1.0, Math.abs(ws) * 0.002))
                     bad.add(it.id + ":" + mode + " quads " + q[0] + "/" + want.get("quads") + " sum " + sum[0] + "/" + ws);
+                if (want.has("ms") && ms[0] != want.get("ms").getAsLong())
+                    bad.add(it.id + ":" + mode + " materials " + ms[0] + "/" + want.get("ms"));
             }
         }
         assertTrue(bad.isEmpty(), String.join("\n", bad));
+    }
+
+    @Test
+    void animationFramesFlipbookAndAnimatedTextures() {
+        assertEquals(0, CosmeticEngine.frameAt(-5, 4, 3));
+        assertEquals(1, CosmeticEngine.frameAt(3, 4, 3));
+        assertEquals(0, CosmeticEngine.frameAt(12, 4, 3));
+        assertEquals(0, CosmeticEngine.frameAt(7, 0, 3));
+        // animated materials step through their own 4-cell strip and never leave it
+        assertEquals(7, CosmeticEngine.animMaterial(7, 99));
+        assertEquals(8, CosmeticEngine.animMaterial(8, 0));
+        assertEquals(9, CosmeticEngine.animMaterial(8, 3));
+        assertEquals(12, CosmeticEngine.animMaterial(15, 3));
+        for (int t = 0; t < 40; t++) { int m = CosmeticEngine.animMaterial(13, t); assertTrue(m >= 12 && m <= 15); }
+        // the War Banner flag ripples frame by frame (2 ticks a frame): the drawn flag changes, its size does not
+        CosmeticEngine.Item banner = CosmeticEngine.catalog().get("war_banner");
+        CosmeticEngine.Ctx a = ctx(0f, 0f, -1, true), b = ctx(2f, 0f, -1, true);
+        assertEquals(CosmeticEngine.quadCount(banner, a), CosmeticEngine.quadCount(banner, b));
+        assertNotEquals(sum(banner, a), sum(banner, b), 1e-3);
+        // the Spirit Fox blinks: eyes open for 23 frames, shut on the 24th (3 ticks a frame)
+        CosmeticEngine.Item fox = CosmeticEngine.catalog().get("spirit_fox");
+        assertTrue(glowQuads(fox, ctx(0f, 0f, -1, true)) > glowQuads(fox, ctx(23 * 3f, 0f, -1, true)));
+        // its tails use the shimmer strip: the drawn cell moves every 3 ticks
+        assertNotEquals(materials(fox, ctx(0f, 0f, -1, true)), materials(fox, ctx(3f, 0f, -1, true)));
+        // the Glitch Field's blocks jump between frames
+        CosmeticEngine.Item glitch = CosmeticEngine.catalog().get("glitch_field");
+        assertNotEquals(sum(glitch, ctx(0f, 0f, -1, true)), sum(glitch, ctx(6f, 0f, -1, true)), 1e-3);
+    }
+
+    private static double sum(CosmeticEngine.Item it, CosmeticEngine.Ctx c) {
+        final double[] s = {0};
+        CosmeticEngine.render(it, c, (v, nx, ny, nz, rgb, m, g) -> { for (int i = 0; i < 12; i++) s[0] += v[i] * ((i % 3) + 1); });
+        return s[0];
+    }
+    private static long materials(CosmeticEngine.Item it, CosmeticEngine.Ctx c) {
+        final long[] s = {0};
+        CosmeticEngine.render(it, c, (v, nx, ny, nz, rgb, m, g) -> s[0] += m * 31L + 7);
+        return s[0];
+    }
+    private static int glowQuads(CosmeticEngine.Item it, CosmeticEngine.Ctx c) {
+        final int[] s = {0};
+        CosmeticEngine.render(it, c, (v, nx, ny, nz, rgb, m, g) -> { if (g) s[0]++; });
+        return s[0];
     }
 
     @Test
@@ -132,6 +179,12 @@ class CosmeticsV2Test {
         assertFalse(Cosmetics.canWear("nope", List.of("nope")));
         assertTrue(Cosmetics.validEquip("trail", "flame_trail"));
         assertTrue(Cosmetics.validEquip("effect", "gg_burst"));
+        assertFalse(Cosmetics.canWear("war_banner", List.of()));
+        assertTrue(Cosmetics.canWear("spirit_fox", List.of("spirit_fox")));
+        assertTrue(Cosmetics.validEquip("back", "war_banner"));
+        assertTrue(Cosmetics.validEquip("pet", "spirit_fox"));
+        assertTrue(Cosmetics.validEquip("aura", "glitch_field"));
+        assertFalse(Cosmetics.validEquip("back", "glitch_field"));
         assertFalse(Cosmetics.validEquip("head", "flame_trail"));
     }
 

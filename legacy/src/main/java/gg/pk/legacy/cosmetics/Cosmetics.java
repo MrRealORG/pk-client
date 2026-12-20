@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The PK cosmetics catalogue v2 (same 29 items as the 1.21 client), read from the shared pk-cosmetics.json through
+ * The PK cosmetics catalogue v2 (same 32 items as the 1.21 client), read from the shared pk-cosmetics.json through
  * {@link CosmeticEngine}. PK's own models and pixels, no Mojang or third-party art, no capes. Purely a look: no
  * gameplay effect, no hitbox change, never drawn through walls. The original ten keep their ids. Priced items are
  * unlocked in PK Launcher (owned list from client.settings). Pure Java so the equip rules are unit-tested.

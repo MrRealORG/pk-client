@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The PK cosmetics catalogue (v2, 29 items in 8 slots), read from the shared pk-cosmetics.json through
+ * The PK cosmetics catalogue (v2, 32 items in 8 slots), read from the shared pk-cosmetics.json through
  * {@link CosmeticEngine}. Pure Java (no Minecraft classes) so the catalogue and the equip rules are unit-tested.
  *
  * <p>Rules (docs/CLIENT.md 4.8): purely a look, no gameplay effect, no hitbox change, never shown through walls.

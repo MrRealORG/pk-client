@@ -30,6 +30,10 @@ import java.util.Set;
  * {@link #PARTICLE_BUDGET} per player, and skipped at far LOD or with "Reduce cosmetics". Detail parts are dropped at
  * far LOD. A player who wears nothing costs nothing.
  *
+ * <p>Animation frames: a part may carry {@code fr = [from, to, n, d]} (flipbook: drawn only on frames from..to-1 of n,
+ * d ticks each), and atlas materials 8..15 are animated 4-frame strips ({@link #animMaterial}). Both are pure
+ * functions of time, so every client shows the same frame.
+ *
  * <p>Look only: no capes, no hitbox, no gameplay effect. Every model is PK's own boxes (no Mojang or third-party art).
  */
 public final class CosmeticEngine {
@@ -37,6 +41,21 @@ public final class CosmeticEngine {
 
     public static final int EFFECT_TICKS = 50;
     public static final int PARTICLE_BUDGET = 24;
+    /** Animated atlas materials: cells 8..11 (shimmer) and 12..15 (scan) are 4-frame strips, one frame per 3 ticks. */
+    public static final int ANIM_MATERIAL_FIRST = 8, ANIM_MATERIAL_FRAMES = 4, ANIM_MATERIAL_TICKS = 3;
+
+    /** Flipbook frame at time t (ticks): floor(t / d) mod n (0 when n or d is not positive). */
+    public static int frameAt(double t, double n, double d) {
+        if (!(n > 0) || !(d > 0)) return 0;
+        return (int) (Math.floor(Math.max(0.0, t) / d) % n);
+    }
+
+    /** Material cell drawn at time t: animated materials step through their 4-cell strip. */
+    public static int animMaterial(int m, double t) {
+        if (m < ANIM_MATERIAL_FIRST) return m;
+        int base = m - ((m - ANIM_MATERIAL_FIRST) % ANIM_MATERIAL_FRAMES);
+        return base + ((m - base) + frameAt(t, ANIM_MATERIAL_FRAMES, ANIM_MATERIAL_TICKS)) % ANIM_MATERIAL_FRAMES;
+    }
     public static final String RESOURCE = "/assets/pk-client/cosmetics/pk-cosmetics.json";
 
     /** Receives one quad: 4 corners (x,y,z) in anchor space (model pixels, y down), its outward normal and colour. */
@@ -140,7 +159,7 @@ public final class CosmeticEngine {
 
     static final class Channel { char key0; String k; char w; float a, f, p, o; }
     static final class Group { int parent; final float[] off = new float[3]; final float[] r = new float[3]; Channel[] an; final float[] m = new float[16]; float gl; }
-    static final class Part { int g; float[] corners; int role; int rgb; float shade; int mat; boolean glow, detail; }
+    static final class Part { int g; float[] corners; int role; int rgb; float shade; int mat; boolean glow, detail; float[] fr; }
     static final class Fx { int g; String k; int n; float life, r, h, size; float[][] o; int[] roles; int[] rgbs; float[] shades; boolean glow; }
     static final class Compiled { boolean effect; Group[] groups; Part[] parts; Fx[] fx; }
 
@@ -185,6 +204,7 @@ public final class CosmeticEngine {
             P.mat = p.get("m").getAsInt();
             int f = p.has("f") ? p.get("f").getAsInt() : 0;
             P.glow = (f & 1) != 0; P.detail = (f & 2) != 0;
+            if (p.has("fr")) { float[] fr = floats(p.getAsJsonArray("fr")); if (fr.length == 4) P.fr = fr; } // flipbook [from, to, n, d]
             c.parts[i] = P;
         }
         JsonArray fs = o.has("fx") ? o.getAsJsonArray("fx") : new JsonArray();
@@ -343,10 +363,11 @@ public final class CosmeticEngine {
         }
         for (Part p : cm.parts) {
             if (p.detail && ctx.far) continue;
+            if (p.fr != null) { int k = frameAt(t, p.fr[2], p.fr[3]); if (k < p.fr[0] || k >= p.fr[1]) continue; }
             Group g = gs[p.g];
             int rgb = colorOf(p.role, p.rgb, p.shade, ctx.pal);
             if (p.glow && g.gl > 0) rgb = mix(rgb, 0xFFFFFF, g.gl * 0.35f);
-            box(g.m, p.corners, rgb, p.mat, p.glow, sink);
+            box(g.m, p.corners, rgb, animMaterial(p.mat, t), p.glow, sink);
         }
         if (ctx.far || !ctx.particles) return 0;
         int used = 0;

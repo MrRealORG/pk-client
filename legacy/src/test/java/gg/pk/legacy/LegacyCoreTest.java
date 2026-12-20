@@ -151,11 +151,14 @@ class LegacyCoreTest {
 
     @Test
     void cosmeticsRules() {
-        assertEquals(29, Cosmetics.all().size());           // cosmetics v2: shared catalogue, original ten kept
+        assertEquals(32, Cosmetics.all().size());           // cosmetics v2: shared catalogue, original ten kept
         for (String id : new String[] {"top_hat", "frost_crown", "cat_ears", "headphones", "halo", "scarf", "backpack", "voxel_wings", "orbit", "cube_buddy"})
             assertTrue(Cosmetics.get(id) != null && Cosmetics.get(id).free(), id);
         assertFalse(Cosmetics.canWear("mini_dragon", new java.util.ArrayList<String>()));
         assertTrue(Cosmetics.canWear("mini_dragon", java.util.Arrays.asList("mini_dragon")));
+        assertFalse(Cosmetics.canWear("war_banner", new java.util.ArrayList<String>()));   // round 3 items are priced
+        assertEquals(1, gg.pk.legacy.cosmetics.CosmeticEngine.frameAt(3, 4, 3));
+        assertEquals(9, gg.pk.legacy.cosmetics.CosmeticEngine.animMaterial(8, 3));
         for (gg.pk.legacy.cosmetics.CosmeticEngine.Item it : gg.pk.legacy.cosmetics.CosmeticEngine.catalog().items) {
             gg.pk.legacy.cosmetics.CosmeticEngine.Ctx x = new gg.pk.legacy.cosmetics.CosmeticEngine.Ctx();
             x.t = 37.5f; x.walk = 0.6f; x.effAge = 20f;
