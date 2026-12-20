@@ -213,7 +213,11 @@ public class PkMenuOverlay extends Screen {
         Pixel.bevel(ctx, bx, y + 5, bw, 20, Pixel.WELL, false);
         Pixel.icon16(ctx, PkIcons.SEARCH, bx + 4, y + 7, 16, Pixel.MUTED);
         String q = query.toString();
-        if (q.isEmpty()) PkFont.draw(ctx, tr, "Search modules\u2026  (just type)", bx + 24, y + 11, Pixel.MUTED);
+        if (q.isEmpty()) {
+            String ph = "Search modules\u2026  (just type)";
+            if (PkFont.width(tr, ph) > bw - 30) ph = PkFont.width(tr, "Search modules\u2026") <= bw - 30 ? "Search modules\u2026" : "Search\u2026";
+            PkFont.draw(ctx, tr, ph, bx + 24, y + 11, Pixel.MUTED);
+        }
         else {
             String fit = PkDraw.ellipsize(tr, q, bw - 30);
             PkFont.draw(ctx, tr, fit, bx + 24, y + 11, Pixel.INK);

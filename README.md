@@ -33,6 +33,10 @@ Drop the jar that matches your Minecraft version into your `mods` folder with [F
 |---|---|
 | ![Filter](docs/screenshots/filter-mono.png) | ![Menu](docs/screenshots/ingame-menu.png) |
 
+| PK Settings list (r3) | HUD in game (r3): session time, durability alert |
+|---|---|
+| ![Settings list](docs/screenshots/settings-list-dynamicfps.png) | ![HUD r3](docs/screenshots/hud-r3.png) |
+
 | Every vanilla menu in PK Look |
 |---|
 | ![PK Look](docs/screenshots/pk-look-options.png) |

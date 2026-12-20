@@ -41,7 +41,7 @@ public class PkSettingsScreen extends Screen {
     static final int BG = 0xFF0E0F12, PANEL = 0xFF16171B, ROW_HOT = 0xFF1E1F25, LINE = 0xFF25262D, WELL = 0xFF0A0B0D,
             INK = 0xFFF3F1EE, SOFT = 0xFFB9BBC6, MUTED = 0xFF7D7F8C, RED = 0xFFF2333F, RED_DARK = 0xFFAE252D, KNOB_OFF = 0xFF5B5D68;
     private static final long OPEN_MS = 160;
-    private static final int ROW_H = 24, SET_H = 18, RAIL_W = 92, HEAD_H = 30, FOOT_H = 16;
+    private static final int ROW_H = 28, SET_H = 18, RAIL_W = 92, HEAD_H = 30, FOOT_H = 16;
     private static Category lastCategory = Category.ALL;
 
     private final Screen parent;
@@ -250,13 +250,13 @@ public class PkSettingsScreen extends Screen {
         int sx = x + w - 8 - 20;
         int textW = sx - x - 18;
         PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, m.name(), textW), x + 8, y + 4, m.on() ? INK : SOFT);
-        PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, m.about(), textW), x + 8, y + 13, MUTED);
+        PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, m.about(), textW), x + 8, y + 15, MUTED);
         // settings chevron
         if (expandedHeight(m) > 0) {
             String chev = s[1] > 0.5f ? "\u2212" : "+";
-            PkFont.draw(ctx, tr, chev, sx - 12, y + 8, s[1] > 0.5f ? RED : MUTED);
+            PkFont.draw(ctx, tr, chev, sx - 12, y + 10, s[1] > 0.5f ? RED : MUTED);
         }
-        drawSwitch(ctx, sx, y + 7, s[0]);
+        drawSwitch(ctx, sx, y + 9, s[0]);
         // settings
         if (s[1] > 0.01f) {
             int sy = y + ROW_H + 2;
@@ -289,7 +289,7 @@ public class PkSettingsScreen extends Screen {
         } else if (st instanceof Slider sl) {
             int v = sl.get().getAsInt();
             String val = v + sl.unit();
-            int tw = Math.min(140, w / 2);
+            int tw = Math.min(140, w / 3);
             int tx = x + w - tw - PkFont.width(tr, "000 blocks") - 4;
             PkFont.draw(ctx, tr, PkDraw.ellipsize(tr, sl.label(), tx - x - 6), x, y + 5, SOFT);
             float f = (v - sl.min()) / (float) Math.max(1, sl.max() - sl.min());
@@ -412,7 +412,7 @@ public class PkSettingsScreen extends Screen {
                     ch.set().accept(button == 1 ? ch.ids().get(((i < 0 ? 0 : i) - 1 + n) % n) : ch.next());
                     click();
                 } else if (st instanceof Slider sl) {
-                    int tw = Math.min(140, iw / 2);
+                    int tw = Math.min(140, iw / 3);
                     int tx = ix + iw - tw - PkFont.width(textRenderer, "000 blocks") - 4;
                     dragging = sl; dragX0 = tx; dragW = tw;
                     dragTo(mx);
@@ -558,7 +558,13 @@ public class PkSettingsScreen extends Screen {
 
     /** Dev screenshots: open a module's settings. */
     public void devExpand(String id) {
-        for (int i = 0; i < shown.size(); i++) if (shown.get(i).id().equals(id)) { expanded = id; focus = i; }
+        for (int i = 0; i < shown.size(); i++) if (shown.get(i).id().equals(id)) {
+            expanded = id;
+            focus = i;
+            int y = 0;
+            for (int k = 0; k < i; k++) y += rowHeight(shown.get(k));
+            scrollTarget = scroll = Math.max(0, y - 4);
+        }
     }
 
     /** Dev screenshots: pick a category. */
