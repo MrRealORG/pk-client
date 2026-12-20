@@ -330,3 +330,13 @@ Each is sent by the game only when the launcher's `hello.ok` lists the feature. 
 | `content.install` | `{type:"content.install", id, projectId, kind:"mod"\|"resourcepack"\|"shader", mcVersion, loader?:"fabric"}` | `{type:"content.install.result", id, ok, message, restartRequired}` | Download the Modrinth project's best version for this instance into its folder (same checks as the launcher's own installer) and answer. Without it the game installs directly. |
 | `emotes` | `{type:"emote.play", emote, server?}` | `{type:"emote.played", uuid, emote}` | **Done** in PK-Launcher `feat/cosmetics-sync` + pk-backend gateway `mc_room`/`emote` (see §4, §5, §6 "Emotes"); never echoed to the sender. Emote ids: wave, dance, clap, point, facepalm, sit, shrug, salute (the game drops unknown ids). |
 | `studio.clip` | `{type:"studio.clip", id, seconds (10..120), server?}` | `{type:"studio.clip.result", id, ok, message, file?}` | Save the last N seconds of the Studio replay buffer; answer ok=false with a plain message when the buffer is off. |
+
+## 11. PK Client r3 messages (2026-12-20, optional)
+
+Sent by the game only when the launcher's `hello.ok` lists the feature; older launchers never get it, and the game shows a plain "needs a newer PK Launcher" toast instead.
+
+| Feature | Game → launcher | Launcher → game | Launcher work needed |
+|---|---|---|---|
+| `screenshot.share` | `{type:"screenshot.share", id, path, name, bytes, width?, height?, mcVersion?, server?}` | `{type:"screenshot.share.result", id, ok, message, url?}` | Copy the PNG at `path` (absolute, on this computer, inside the instance's `screenshots/` folder; refuse anything else, non-PNG files and files over 40 MB) into the launcher gallery / Studio and answer. `url` is optional and only kept by the game when it is `https://`. `server` is left out in Streamer Mode. No pixels travel over the socket. **Not built in PK-Launcher yet.** |
+
+Client side: `src/main/java/gg/pk/client/share/{ShareRequest,ScreenshotShare}.java`, test `ClientR3Test.screenshotShareMessage`.

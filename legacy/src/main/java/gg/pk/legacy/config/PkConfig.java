@@ -96,6 +96,14 @@ public final class PkConfig {
     public boolean followLauncherTheme = true;
     public boolean reduceMotion = false;
     public boolean pkMenuButton = true;
+
+    // client r3 (same ids/meaning as the 1.21 client)
+    public boolean dynamicFps = true;
+    public int unfocusedFps = 30;            // 5..120
+    public int minimizedFps = 1;             // 1..30
+    public boolean durabilityAlert = true;
+    public int durabilityAlertAt = 10;       // 1..50 %
+    public boolean reconnectButton = true;
     public List<String> favourites = new ArrayList<String>();
 
     public static final class Widget {
@@ -150,6 +158,10 @@ public final class PkConfig {
         putDefault("keystrokes", true, 0.01f, 0.72f);
         putDefault("armor", true, 0.90f, 0.70f);
         putDefault("sprint", true, 0.01f, 0.95f);
+        putDefault("session", false, 0.01f, 0.40f);
+        unfocusedFps = Math.max(5, Math.min(120, unfocusedFps));
+        minimizedFps = Math.max(1, Math.min(30, minimizedFps));
+        durabilityAlertAt = Math.max(1, Math.min(50, durabilityAlertAt));
         if (crosshairStyle == null) crosshairStyle = new Crosshair();
         if (waypointList == null) waypointList = new ArrayList<Waypoint>();
         if (cosmetics == null) cosmetics = new LinkedHashMap<String, String>();

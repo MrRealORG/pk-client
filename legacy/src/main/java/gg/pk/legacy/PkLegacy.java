@@ -144,6 +144,7 @@ public final class PkLegacy implements ClientModInitializer {
         wasSprintDown = sprintDown;
         wasSneakDown = sneakDown;
         Features.tick();
+        gg.pk.legacy.r3.R3.tick(mc);
         if (sync != null) sync.tick(System.currentTimeMillis());
         if (bridge != null && bridge.isConnected()) {
             if (ticks % 100 == 0) {

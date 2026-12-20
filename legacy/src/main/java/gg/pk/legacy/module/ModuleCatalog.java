@@ -90,6 +90,22 @@ public final class ModuleCatalog {
                                 new SetBool() { public void set(boolean v) { c().zoomScroll = v; } }),
                         toggle("Cinematic camera while zoomed", new Bool() { public boolean get() { return c().zoomSmoothCamera; } },
                                 new SetBool() { public void set(boolean v) { c().zoomSmoothCamera = v; } })), null));
+        // ---------------------------------------------------------------- client r3
+        r.add(new Module("dynamicfps", "Dynamic FPS", "Fewer frames while the game is in the background or minimised.", Category.UTILITY, "fps",
+                "performance battery background unfocused minimised", new Bool() { public boolean get() { return c().dynamicFps; } },
+                new SetBool() { public void set(boolean v) { c().dynamicFps = v; } },
+                list(new Slider("In the background", 5, 120, 5, " FPS", new Int() { public int get() { return c().unfocusedFps; } },
+                                new SetInt() { public void set(int v) { c().unfocusedFps = v; } }),
+                        new Slider("Minimised", 1, 30, 1, " FPS", new Int() { public int get() { return c().minimizedFps; } },
+                                new SetInt() { public void set(int v) { c().minimizedFps = v; } })), null));
+        r.add(new Module("durability", "Durability Alert", "A note when a tool or armour piece runs low.", Category.COMBAT, "armor",
+                "durability warning break tool armour", new Bool() { public boolean get() { return c().durabilityAlert; } },
+                new SetBool() { public void set(boolean v) { c().durabilityAlert = v; } },
+                list(new Slider("Warn at", 1, 50, 1, "%", new Int() { public int get() { return c().durabilityAlertAt; } },
+                        new SetInt() { public void set(int v) { c().durabilityAlertAt = v; } })), null));
+        r.add(new Module("reconnect", "Reconnect", "Reconnect button when a server drops you.", Category.UTILITY, "server",
+                "reconnect rejoin disconnect", new Bool() { public boolean get() { return c().reconnectButton; } },
+                new SetBool() { public void set(boolean v) { c().reconnectButton = v; } }, list(), null));
         r.add(new Module("freelook", "Freelook", "Hold Left Alt to look around without turning.", Category.VISUAL, "freelook",
                 "perspective camera 360", new Bool() { public boolean get() { return c().freelook; } },
                 new SetBool() { public void set(boolean v) { c().freelook = v; } },

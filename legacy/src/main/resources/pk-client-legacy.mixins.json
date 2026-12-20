@@ -16,7 +16,9 @@
     "HeldItemRendererMixin",
     "ShaderEffectMixin",
     "ChatHudMixin",
-    "MenuButtonsMixin"
+    "MenuButtonsMixin",
+    "R3ClientMixin",
+    "R3DisconnectedMixin"
   ],
   "injectors": {
     "defaultRequire": 1

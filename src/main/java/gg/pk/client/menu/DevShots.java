@@ -51,7 +51,13 @@ public final class DevShots {
                 if (mc.currentScreen instanceof PkMenuOverlay o) o.devOpenSettings("crosshair");
                 next();
             }
-            case 5 -> { if (waited(10)) { shot(mc, "menu-settings"); next(); } }
+            case 5 -> { if (waited(10)) { shot(mc, "menu-settings"); step = 20; stepAt = tick; } }
+            // r3: PK Settings list, then a row with its settings open
+            case 20 -> { mc.setScreen(new gg.pk.client.screen.PkSettingsScreen(null)); next(); }
+            case 21 -> { if (waited(20)) { shot(mc, "settings-list"); if (mc.currentScreen instanceof gg.pk.client.screen.PkSettingsScreen s) s.devExpand("crosshair"); next(); } }
+            case 22 -> { if (waited(20)) { shot(mc, "settings-open"); if (mc.currentScreen instanceof gg.pk.client.screen.PkSettingsScreen s) { s.devCategory(ModuleRegistry.Category.UTILITY); } next(); } }
+            case 23 -> { if (waited(10) && mc.currentScreen instanceof gg.pk.client.screen.PkSettingsScreen s) { s.devExpand("dynamicfps"); next(); } }
+            case 24 -> { if (waited(20)) { shot(mc, "settings-dynamicfps"); step = 6; stepAt = tick; } }
             case 6 -> {
                 PkLink.setPartySource(() -> List.of(
                         new PkLink.PartyMember("Ahmad", true, true, false),
@@ -60,6 +66,7 @@ public final class DevShots {
                 gg.pk.client.hud.HudPresets.apply(gg.pk.client.hud.HudPresets.PVP);
                 PkConfig c = PkConfig.get();
                 c.hudCoords = true; c.hudCompass = true; c.crosshairCustom = true;
+                c.hudSession = true; c.hudSprint = true;
                 mc.setScreen(null);
                 var info = new net.minecraft.world.level.LevelInfo("pkshots", net.minecraft.world.GameMode.CREATIVE, false,
                         net.minecraft.world.Difficulty.PEACEFUL, true,
@@ -70,7 +77,7 @@ public final class DevShots {
                         net.minecraft.world.gen.WorldPresets::createDemoOptions, new net.minecraft.client.gui.screen.TitleScreen());
                 next();
             }
-            case 7 -> { if (mc.world != null && mc.player != null && mc.currentScreen == null && waited(20)) next(); else if (waited(2400)) step = 99; }
+            case 7 -> { if (mc.world != null && mc.player != null && mc.currentScreen == null && waited(20)) { gg.pk.client.mods.DurabilityAlert.preview("Diamond Pickaxe is at 9% durability"); next(); } else if (waited(2400)) step = 99; }
             case 8 -> { if (waited(100)) { shot(mc, "hud"); mc.setScreen(new gg.pk.client.screen.HudEditorScreen(null)); next(); } }
             case 9 -> { if (waited(30)) { shot(mc, "hud-editor"); mc.setScreen(new PkMenuOverlay(null)); next(); } }
             case 10 -> { if (waited(30)) { shot(mc, "menu-ingame"); mc.setScreen(new PartyScreen(null)); next(); } }

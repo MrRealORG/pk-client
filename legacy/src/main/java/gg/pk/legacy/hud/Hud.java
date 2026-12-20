@@ -38,12 +38,12 @@ public final class Hud {
     private Hud() {}
 
     public static final String[] IDS = {"fps", "cps", "ping", "coords", "compass", "clock", "combo", "reach", "speed",
-            "server", "memory", "potions", "keystrokes", "armor", "sprint"};
+            "server", "memory", "potions", "keystrokes", "armor", "sprint", "session"};
     public static final String[] NAMES = {"FPS", "CPS", "Ping", "Coordinates", "Direction", "Clock", "Combo counter",
             "Reach display", "Speed", "Server address", "Memory", "Potion effects", "Keystrokes", "Armor and held item",
-            "Sprint / sneak status"};
+            "Sprint / sneak status", "Session time"};
     public static final String[] ICONS = {"fps", "cps", "ping", "coords", "compass", "clock", "combo", "reach", "speed",
-            "server", "memory", "potions", "keystrokes", "armor", "togglesprint"};
+            "server", "memory", "potions", "keystrokes", "armor", "togglesprint", "clock"};
 
     /** Last drawn size per widget (GUI px, before scale) for the editor. */
     public static final Map<String, int[]> SIZES = new LinkedHashMap<String, int[]>();
@@ -152,6 +152,10 @@ public final class Hud {
             Runtime rt = Runtime.getRuntime();
             long used = (rt.totalMemory() - rt.freeMemory()) / 1048576L, max = rt.maxMemory() / 1048576L;
             return new String[]{"Memory", (max > 0 ? used * 100 / max : 0) + "% " + used + "/" + max + " MB"};
+        }
+        if ("session".equals(id)) {
+            long ms = gg.pk.legacy.r3.R3Rules.sessionMs(now);
+            return ms < 0 ? (preview ? new String[]{"Session", "0:00"} : null) : new String[]{"Session", gg.pk.legacy.r3.R3Rules.formatSession(ms)};
         }
         if ("sprint".equals(id)) {
             String s = Features.movementStatus();
