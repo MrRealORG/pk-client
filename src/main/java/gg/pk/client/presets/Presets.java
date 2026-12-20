@@ -25,14 +25,14 @@ public final class Presets {
     public static final Preset PVP = new Preset("pvp", "PvP", "Keystrokes, CPS, combo, crosshair, old animations", "reach",
             Set.of("fps", "cps", "keystrokes", "armor", "potions", "ping", "crosshair", "hitcolor", "reach", "combo", "totems",
                     "lowtotem", "totempops", "lowfire", "lowshield", "oldanim", "damage", "tablist", "hotbar", "arrows",
-                    "particles", "zoom", "freelook", "chat", "chathistory", "chatsearch", "emotes"));
+                    "particles", "zoom", "freelook", "chat", "chathistory", "chatsearch", "emotes", "durability", "sprintstatus"));
     public static final Preset SURVIVAL = new Preset("survival", "Survival", "Coordinates, waypoints, hunger, durability", "waypoints",
             Set.of("fps", "coords", "compass", "armor", "potions", "clock", "day", "biome", "waypoints", "deathpoint",
                     "itemphysics", "hunger", "arrows", "helditem", "hotbar", "zoom", "freelook", "chat", "chathistory",
-                    "chatsearch", "tablist", "emotes", "screenshots"));
+                    "chatsearch", "tablist", "emotes", "screenshots", "durability", "session"));
     public static final Preset BUILDING = new Preset("building", "Building", "Coordinates, fullbright, zoom, clear sky", "outline",
             Set.of("fps", "coords", "compass", "biome", "fullbright", "zoom", "freelook", "outline", "clearwater", "waypoints",
-                    "timechanger", "weatherchanger", "helditem", "hotbar", "chat", "chatsearch", "screenshots", "packs"));
+                    "timechanger", "weatherchanger", "helditem", "hotbar", "chat", "chatsearch", "screenshots", "packs", "durability"));
     public static final Preset MINIMAL = new Preset("minimal", "Minimal", "Just FPS, zoom and chat", "fps",
             Set.of("fps", "zoom", "chat", "chatsearch", "screenshots"));
     public static final Preset RECORDING = new Preset("recording", "Recording", "Streamer mode, keystrokes, clean screen", "screenshots",
@@ -43,7 +43,9 @@ public final class Presets {
     /** Modules a preset never switches. */
     public static final Set<String> NEVER = Set.of("togglesprint", "togglesneak", "colours", "hudstyle", "menublur",
             "pkskins", "presets", "store", "clip", "party", "filter", "autogg", "minimap", "cosmetics", "themes", "fpsboost",
-            "inventory", "keysounds");
+            "inventory", "keysounds",
+            // client r3: performance and safety switches are the player's own choice, never flipped by a preset
+            "dynamicfps", "entitycull", "reconnect", "screenshotshare", "coordshare", "menustyle");
 
     public static Preset builtIn(String id) {
         for (Preset p : BUILT_IN) if (p.id().equals(id)) return p;

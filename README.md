@@ -33,6 +33,10 @@ Drop the jar that matches your Minecraft version into your `mods` folder with [F
 |---|---|
 | ![Filter](docs/screenshots/filter-mono.png) | ![Menu](docs/screenshots/ingame-menu.png) |
 
+| PK Settings list (r3) | HUD in game (r3): session time, durability alert |
+|---|---|
+| ![Settings list](docs/screenshots/settings-list-dynamicfps.png) | ![HUD r3](docs/screenshots/hud-r3.png) |
+
 | Every vanilla menu in PK Look |
 |---|
 | ![PK Look](docs/screenshots/pk-look-options.png) |
@@ -93,6 +97,15 @@ Honest status, updated with every release. Nothing is listed as done until it ru
 | Chat tweaks: timestamps, stacked repeats, name highlight, right-click to copy | Done |
 | Screenshot gallery | Done |
 | Pause menu redesign (PK pause menu with tools) | Done |
+| PK Settings list (Right Shift or LIST in the PK Menu): compact, searchable, every module and its settings in place, keyboard first | Done (r3) |
+| Dynamic FPS: fewer frames in the background, minimised or idle; optional quieter sound in the background (only ever lowers the cap) | Done (r3) |
+| Entity culling: skip drawing far dropped items, armour stands, frames, mobs, XP orbs and arrows (players are never hidden) | Done (r3) |
+| Screenshot share: "[Send to PK Launcher]" after F2, /pkshare, gallery button, optional auto send | Done (r3), needs the launcher side (`screenshot.share`) |
+| Durability alert: banner and soft ping when a tool or armour piece drops to your warning level | Done (r3) |
+| Reconnect button on the disconnect screen, optional auto reconnect (3 tries, never after a ban, whitelist or kick) | Done (r3) |
+| Share coordinates into chat (you press Enter) or the clipboard: key or /pkcoords | Done (r3) |
+| HUD: session time, sprint/sneak toggled status | Done (r3) |
+| 1.8.9: Dynamic FPS, durability alert, Reconnect button, session time | Done (r3) |
 | PK Party Voice on any server, world hosting, friends | Planned (v1.2, needs PK backend) |
 
 The full product spec lives in [`docs/SPEC.md`](docs/SPEC.md).
@@ -107,6 +120,8 @@ into your `mods` folder (Fabric Loader 0.16 or newer, Java 21).
 |---|---|
 | Right Shift | Open or close the PK Menu (change it in Controls) |
 | Esc | Close the PK Menu |
+| (unbound) | PK Settings list, share coordinates, send last screenshot: set them in Controls |
+| /pkshare, /pkcoords, /pksettings | Client-only commands (never sent to the server) |
 | Tab / arrows / Enter | Move around and press, no mouse needed |
 
 ## Voice chat

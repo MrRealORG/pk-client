@@ -65,6 +65,9 @@ public class ScreenshotsScreen extends ToolScreen {
         }
         cursor += 4;
         button("Open folder", PkButton.Style.SECONDARY, () -> Util.getOperatingSystem().open(dir()));
+        if (!files.isEmpty() && gg.pk.client.config.PkConfig.get().screenshotShare) {
+            button("Send to PK Launcher", PkButton.Style.PRIMARY, () -> gg.pk.client.share.ScreenshotShare.shareFile(files.get(selected)));
+        }
         if (!files.isEmpty()) {
             button("Delete this one", PkButton.Style.DANGER, () -> {
                 File f = files.get(selected);

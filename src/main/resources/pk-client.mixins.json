@@ -47,7 +47,11 @@
     "EquipmentRendererPkMixin",
     "ClientPlayerParticlesPkMixin",
     "InGameHudV4PkMixin",
-    "PlayerListHudV4PkMixin"
+    "PlayerListHudV4PkMixin",
+    "InactivityFpsPkMixin",
+    "EntityCullPkMixin",
+    "ScreenshotSharePkMixin",
+    "DisconnectedScreenAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

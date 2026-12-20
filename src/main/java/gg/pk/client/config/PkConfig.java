@@ -303,6 +303,40 @@ public final class PkConfig {
     /** Quick clip: a hotkey asks PK Launcher Studio to save the last N seconds of its replay buffer. */
     public boolean quickClip = true;
     public int clipSeconds = 30;          // 10..120
+    // ---- client r3 (feat/client-r3): performance, sharing, safety nets, settings list
+    /** Dynamic FPS: lower the frame cap while the game is in the background, minimised or idle. */
+    public boolean dynamicFps = true;
+    public int unfocusedFps = 30;          // 5..120, another window has focus
+    public int minimizedFps = 1;           // 1..30
+    public boolean afkFps = true;
+    public int afkMinutes = 3;             // 1..15 minutes without input
+    public int afkFpsCap = 15;             // 5..60
+    public int unfocusedVolume = 50;       // 0..100 % of your volume while unfocused (100 = unchanged)
+    /** Entity culling: skip drawing far entities (look only; players are never culled). */
+    public boolean entityCull = false;
+    public int cullItems = 32;             // 8..128 blocks, 128 = never
+    public int cullArmorStands = 48;
+    public int cullFrames = 48;            // item frames and paintings
+    public int cullMobs = 96;
+    public int cullOther = 48;             // xp orbs, arrows and other projectiles
+    /** Screenshot share: send a screenshot to PK Launcher (feature screenshot.share). */
+    public boolean screenshotShare = true;
+    public boolean screenshotAutoShare = false;
+    /** Durability alert: banner and sound when a held tool or worn armour piece runs low. */
+    public boolean durabilityAlert = true;
+    public int durabilityAlertAt = 10;     // 1..50 %
+    public boolean durabilityAlertSound = true;
+    /** Reconnect button on the disconnect screen, optional auto reconnect. */
+    public boolean reconnectButton = true;
+    public boolean autoReconnect = false;
+    public int autoReconnectSeconds = 5;   // 3..30
+    /** Coordinate share hotkey: "chat" puts your position in the chat box (you press Enter), "clipboard" copies it. */
+    public boolean coordShare = true;
+    public String coordShareMode = "chat";
+    public boolean hudSession = false;
+    public boolean hudSprint = false;
+    /** What Right Shift opens: the tile menu ("tiles") or the compact settings list ("settings"). */
+    public String menuOpens = "tiles";
     // Lobby (PK title screen): widgets in display order. Known ids: see LobbyWidgets.
     public java.util.List<String> lobbyWidgets = new java.util.ArrayList<>(java.util.List.of("quickjoin", "news", "clock"));
 
@@ -423,6 +457,21 @@ public final class PkConfig {
         minimapSize = clamp(minimapSize, 64, 160);
         minimapZoom = clamp(minimapZoom, 1, 4);
         clipSeconds = clamp(clipSeconds, 10, 120);
+        // client r3
+        unfocusedFps = clamp(unfocusedFps, 5, 120);
+        minimizedFps = clamp(minimizedFps, 1, 30);
+        afkMinutes = clamp(afkMinutes, 1, 15);
+        afkFpsCap = clamp(afkFpsCap, 5, 60);
+        unfocusedVolume = clamp(unfocusedVolume, 0, 100);
+        cullItems = clamp(cullItems, 8, 128);
+        cullArmorStands = clamp(cullArmorStands, 8, 128);
+        cullFrames = clamp(cullFrames, 8, 128);
+        cullMobs = clamp(cullMobs, 8, 128);
+        cullOther = clamp(cullOther, 8, 128);
+        durabilityAlertAt = clamp(durabilityAlertAt, 1, 50);
+        autoReconnectSeconds = clamp(autoReconnectSeconds, 3, 30);
+        if (!"clipboard".equals(coordShareMode)) coordShareMode = "chat";
+        if (!"settings".equals(menuOpens)) menuOpens = "tiles";
     }
 
     public static synchronized void save() {
